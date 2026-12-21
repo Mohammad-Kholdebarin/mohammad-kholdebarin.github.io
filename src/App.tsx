@@ -1,16 +1,16 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, FilePlus2,
-  Filter, FlaskConical, LayoutDashboard, LogOut, Menu, MessageSquare, Moon, Plus, Search,
-  ShieldCheck, SlidersHorizontal, Sun, Trash2, User, Users, X, Clock3, Layers3, Sparkles,
-  AlertTriangle, Pencil, ExternalLink,
+  Activity, ArrowDownToLine, ArrowRight, BookMarked, BookOpen, Check, ChevronDown, CircleHelp,
+  Copy, FilePlus2, FileText, Filter, FlaskConical, FolderOpen, LayoutDashboard, LogOut, Menu,
+  MessageSquare, Moon, Paperclip, Plus, Search, ShieldCheck, SlidersHorizontal, Star, Sun,
+  Trash2, Upload, User, Users, X, Clock3, Layers3, Sparkles, AlertTriangle, Pencil, ExternalLink,
 } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { categories, categoryFields, contributionTargets, statuses, titleField, type Category, type Comment, type Finding, type FindingHistory, type ManuscriptReference, type Researcher, type Status } from './lib/types'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
-type View = 'Overview' | 'All findings' | 'Activity'
+type View = 'Overview' | 'All findings' | 'Reference library' | 'Project files' | 'Activity'
 type FindingDraft = { category: Category; title: string; details: Record<string, string>; status: Status }
 type WorkspaceComment = Comment & { updated_at?: string }
 type WorkspaceSettings = {
@@ -19,6 +19,32 @@ type WorkspaceSettings = {
   researcher_count: number
   targets: Record<Category, number>
 }
+type LibraryReference = ManuscriptReference & {
+  summary?: string | null
+  file_path?: string | null
+  file_name?: string | null
+  file_size?: number | null
+  added_by?: string | null
+  researcher?: Researcher
+}
+type ProjectFileCategory = 'Manuscript Version' | 'Explanatory File' | 'Data & Figures' | 'Other'
+type ProjectFile = {
+  id: string
+  title: string
+  category: ProjectFileCategory
+  version_label: string | null
+  description: string | null
+  file_path: string
+  file_name: string
+  file_size: number | null
+  is_latest: boolean
+  uploaded_by: string | null
+  created_at: string
+  uploader?: Researcher
+}
+
+const projectFileCategories: ProjectFileCategory[] = ['Manuscript Version', 'Explanatory File', 'Data & Figures', 'Other']
+const STORAGE_BUCKET = 'workspace-files'
 
 const defaultWorkspaceSettings: WorkspaceSettings = {
   project_name: 'Manuscript project',
@@ -31,6 +57,18 @@ const initialDraft = (category: Category = categories[0]): FindingDraft => ({ ca
 const initials = (name = 'Researcher') => name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
 const categoryIcon = (category: Category) => category === categories[0] ? Sparkles : category === categories[1] ? BookOpen : category === categories[2] ? AlertTriangle : category === categories[3] ? FlaskConical : FilePlus2
 const todayLabel = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()).toUpperCase()
+
+function formatFileSize(bytes?: number | null) {
+  if (!bytes || bytes <= 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function buildStoragePath(folder: string, userId: string, filename: string) {
+  const ext = filename.includes('.') ? filename.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'bin' : 'bin'
+  return `${folder}/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+}
 
 function normalizeSettings(raw: Partial<WorkspaceSettings> | null | undefined): WorkspaceSettings {
   const mergedTargets = { ...contributionTargets }
@@ -56,7 +94,8 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [researchers, setResearchers] = useState<Researcher[]>([])
   const [findings, setFindings] = useState<Finding[]>([])
-  const [manuscriptReferences, setManuscriptReferences] = useState<ManuscriptReference[]>([])
+  const [manuscriptReferences, setManuscriptReferences] = useState<LibraryReference[]>([])
+  const [projectFiles, setProjectFiles] = useState<ProjectFile[]>([])
   const [settings, setSettings] = useState<WorkspaceSettings>(defaultWorkspaceSettings)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -70,6 +109,9 @@ function App() {
   const [showForm, setShowForm] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showGoals, setShowGoals] = useState(false)
+  const [showRefForm, setShowRefForm] = useState(false)
+  const [editingRef, setEditingRef] = useState<LibraryReference | null>(null)
+  const [showFileForm, setShowFileForm] = useState(false)
   const [showMerged, setShowMerged] = useState(false)
   const [editing, setEditing] = useState<Finding | null>(null)
   const [draft, setDraft] = useState<FindingDraft>(initialDraft())
@@ -119,11 +161,12 @@ function App() {
     if (!supabase || !currentUserId) return
     setLoading(true)
     setError('')
-    const [peopleResult, findingsResult, referencesResult, settingsResult] = await Promise.all([
+    const [peopleResult, findingsResult, referencesResult, settingsResult, filesResult] = await Promise.all([
       supabase.from('researchers').select('*').order('created_at'),
       supabase.from('findings').select('*').order('updated_at', { ascending: false }),
       supabase.from('manuscript_references').select('*').order('created_at', { ascending: false }),
       supabase.from('workspace_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('project_files').select('*').order('created_at', { ascending: false }),
     ])
     if (peopleResult.error || findingsResult.error || referencesResult.error) {
       setError(peopleResult.error?.message ?? findingsResult.error?.message ?? referencesResult.error?.message ?? 'Could not load workspace data.')
@@ -135,9 +178,18 @@ function App() {
     }
     const people = (peopleResult.data ?? []) as Researcher[]
     researchersRef.current = people
-    setManuscriptReferences((referencesResult.data ?? []) as ManuscriptReference[])
     const peopleById = new Map(people.map((person) => [person.id, person]))
     setResearchers(people)
+    setManuscriptReferences(((referencesResult.data ?? []) as LibraryReference[]).map((ref) => ({
+      ...ref,
+      researcher: ref.added_by ? peopleById.get(ref.added_by) : undefined,
+    })))
+    if (!filesResult.error) {
+      setProjectFiles(((filesResult.data ?? []) as ProjectFile[]).map((item) => ({
+        ...item,
+        uploader: item.uploaded_by ? peopleById.get(item.uploaded_by) : undefined,
+      })))
+    }
     setFindings(((findingsResult.data ?? []) as Finding[]).map((finding) => ({
       ...finding,
       researcher: peopleById.get(finding.author_id),
@@ -184,6 +236,7 @@ function App() {
     const channel = supabase.channel(`workspace-${currentUserId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'findings' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'manuscript_references' }, () => void loadWorkspace())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_files' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'workspace_settings' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finding_comments' }, () => {
         if (detailIdRef.current) void loadComments(detailIdRef.current)
@@ -238,6 +291,27 @@ function App() {
     return [...doiCounts.values()].filter((count) => count > 1).length + manuscriptMatches
   }, [activeFindings, manuscriptReferences])
 
+  const openStorageFile = async (filePath: string, downloadName?: string) => {
+    if (!supabase) return
+    const { data, error: urlError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .createSignedUrl(filePath, 3600, downloadName ? { download: downloadName } : undefined)
+    if (urlError || !data?.signedUrl) {
+      setError(urlError?.message ?? 'Could not open file.')
+      return
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const copyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setNotice(label)
+    } catch {
+      setError('Could not copy to clipboard.')
+    }
+  }
+
   const openNew = (category: Category = categories[0]) => {
     setEditing(null)
     setDraft(initialDraft(category))
@@ -289,6 +363,136 @@ function App() {
     setShowForm(false)
     setSaving(false)
     await loadWorkspace()
+  }
+
+  const saveLibraryReference = async (input: {
+    id?: string
+    title: string
+    authors: string
+    year: string
+    journal: string
+    doi: string
+    summary: string
+    file: File | null
+    removeFile: boolean
+    existingFilePath?: string | null
+    existingFileName?: string | null
+    existingFileSize?: number | null
+  }) => {
+    if (!supabase || !currentUserId) return 'Session unavailable.'
+    const cleanDoi = normalizeDoi(input.doi)
+    if (cleanDoi && manuscriptReferences.some((item) => item.id !== input.id && normalizeDoi(item.doi) === cleanDoi)) {
+      return 'This DOI already exists in the reference library.'
+    }
+    let filePath = input.existingFilePath ?? null
+    let fileName = input.existingFileName ?? null
+    let fileSize = input.existingFileSize ?? null
+
+    if (input.removeFile && filePath) {
+      await supabase.storage.from(STORAGE_BUCKET).remove([filePath])
+      filePath = null
+      fileName = null
+      fileSize = null
+    }
+    if (input.file) {
+      const nextPath = buildStoragePath('references', currentUserId, input.file.name)
+      const { error: uploadError } = await supabase.storage.from(STORAGE_BUCKET).upload(nextPath, input.file, { upsert: false })
+      if (uploadError) return uploadError.message
+      if (filePath) await supabase.storage.from(STORAGE_BUCKET).remove([filePath])
+      filePath = nextPath
+      fileName = input.file.name
+      fileSize = input.file.size
+    }
+
+    const parsedYear = input.year.trim() ? Number(input.year.trim()) : null
+    const payload = {
+      title: input.title.trim(),
+      authors: input.authors.trim() || null,
+      year: Number.isFinite(parsedYear) ? parsedYear : null,
+      journal: input.journal.trim() || null,
+      doi: cleanDoi || null,
+      summary: input.summary.trim() || null,
+      file_path: filePath,
+      file_name: fileName,
+      file_size: fileSize,
+    }
+
+    const result = input.id
+      ? await supabase.from('manuscript_references').update(payload).eq('id', input.id)
+      : await supabase.from('manuscript_references').insert({ ...payload, added_by: currentUserId })
+
+    if (result.error) return result.error.message
+    setNotice(input.id ? 'Reference updated in library.' : 'Reference added to library.')
+    await loadWorkspace()
+    return ''
+  }
+
+  const deleteLibraryReference = async (ref: LibraryReference) => {
+    if (!supabase) return
+    if (!window.confirm(`Remove "${ref.title}" from the reference library?`)) return
+    if (ref.file_path) {
+      await supabase.storage.from(STORAGE_BUCKET).remove([ref.file_path])
+    }
+    const { error: deleteError } = await supabase.from('manuscript_references').delete().eq('id', ref.id)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setNotice('Reference removed from library.')
+      await loadWorkspace()
+    }
+  }
+
+  const uploadProjectFile = async (input: {
+    title: string
+    category: ProjectFileCategory
+    version_label: string
+    description: string
+    is_latest: boolean
+    file: File
+  }) => {
+    if (!supabase || !currentUserId) return 'Session unavailable.'
+    const path = buildStoragePath('project-files', currentUserId, input.file.name)
+    const { error: uploadError } = await supabase.storage.from(STORAGE_BUCKET).upload(path, input.file, { upsert: false })
+    if (uploadError) return uploadError.message
+    const { error: insertError } = await supabase.from('project_files').insert({
+      title: input.title.trim(),
+      category: input.category,
+      version_label: input.version_label.trim() || null,
+      description: input.description.trim() || null,
+      file_path: path,
+      file_name: input.file.name,
+      file_size: input.file.size,
+      is_latest: input.category === 'Manuscript Version' ? input.is_latest : false,
+      uploaded_by: currentUserId,
+    })
+    if (insertError) {
+      await supabase.storage.from(STORAGE_BUCKET).remove([path])
+      return insertError.message
+    }
+    setNotice('File uploaded to project files.')
+    await loadWorkspace()
+    return ''
+  }
+
+  const markLatestVersion = async (item: ProjectFile) => {
+    if (!supabase) return
+    const { error: updateError } = await supabase.from('project_files').update({ is_latest: true }).eq('id', item.id)
+    if (updateError) setError(updateError.message)
+    else {
+      setNotice('Updated latest manuscript version.')
+      await loadWorkspace()
+    }
+  }
+
+  const deleteProjectFile = async (item: ProjectFile) => {
+    if (!supabase) return
+    if (!window.confirm(`Delete "${item.title}"?`)) return
+    await supabase.storage.from(STORAGE_BUCKET).remove([item.file_path])
+    const { error: deleteError } = await supabase.from('project_files').delete().eq('id', item.id)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setNotice('File deleted.')
+      await loadWorkspace()
+    }
   }
 
   const updateStatus = async (finding: Finding, status: Status) => {
@@ -440,8 +644,12 @@ function App() {
   if (authLoading) return <div className="loading-screen"><div className="loader" /><span>Opening your research workspace…</span></div>
   if (!session) return <AuthScreen signUp={signUp} setSignUp={setSignUp} onSubmit={signIn} error={authError} />
 
-  const navItems: { name: View; icon: typeof LayoutDashboard }[] = [
-    { name: 'Overview', icon: LayoutDashboard }, { name: 'All findings', icon: Layers3 }, { name: 'Activity', icon: Activity },
+  const navItems: { name: View; icon: typeof LayoutDashboard; count?: number }[] = [
+    { name: 'Overview', icon: LayoutDashboard },
+    { name: 'All findings', icon: Layers3, count: activeFindings.length },
+    { name: 'Reference library', icon: BookMarked, count: manuscriptReferences.length },
+    { name: 'Project files', icon: FolderOpen, count: projectFiles.length },
+    { name: 'Activity', icon: Activity },
   ]
 
   return (
@@ -455,13 +663,19 @@ function App() {
         </button>
         <p className="side-label">WORKSPACE</p>
         <nav className="side-nav">
-          {navItems.map(({ name, icon: Icon }) => <button key={name} className={view === name ? 'active' : ''} onClick={() => { setView(name); setMobileNav(false) }}><Icon size={18} /><span>{name}</span>{name === 'All findings' && <b className="nav-count">{activeFindings.length}</b>}</button>)}
+          {navItems.map(({ name, icon: Icon, count }) => (
+            <button key={name} className={view === name ? 'active' : ''} onClick={() => { setView(name); setMobileNav(false) }}>
+              <Icon size={18} />
+              <span>{name}</span>
+              {typeof count === 'number' && <b className="nav-count">{count}</b>}
+            </button>
+          ))}
         </nav>
         <p className="side-label category-label">CATEGORIES</p>
         <div className="category-nav">
           {categories.map((category) => {
             const Icon = categoryIcon(category)
-            return <button key={category} className={selectedCategory === category ? 'active' : ''} onClick={() => { setSelectedCategory(category); setView('All findings'); setMobileNav(false) }}><Icon size={16} /><span>{category}</span><b>{activeFindings.filter((finding) => finding.category === category).length}</b></button>
+            return <button key={category} className={selectedCategory === category && view === 'All findings' ? 'active' : ''} onClick={() => { setSelectedCategory(category); setView('All findings'); setMobileNav(false) }}><Icon size={16} /><span>{category}</span><b>{activeFindings.filter((finding) => finding.category === category).length}</b></button>
           })}
         </div>
         <div className="sidebar-bottom">
@@ -518,6 +732,27 @@ function App() {
                 {!filteredFindings.length && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>No findings match your filters</h3><p>Try adjusting your search or add a new finding to the workspace.</p><button className="primary-button" onClick={() => openNew()}><Plus size={16} /> Add a finding</button></div>}
               </div>
             </div>
+          ) : view === 'Reference library' ? (
+            <ReferenceLibraryPage
+              references={manuscriptReferences}
+              currentUserId={currentUserId ?? ''}
+              isAdmin={isAdmin}
+              onAdd={() => { setEditingRef(null); setShowRefForm(true) }}
+              onEdit={(ref) => { setEditingRef(ref); setShowRefForm(true) }}
+              onDelete={(ref) => void deleteLibraryReference(ref)}
+              onOpenFile={(path, name) => void openStorageFile(path, name)}
+              onCopy={(text, msg) => void copyText(text, msg)}
+            />
+          ) : view === 'Project files' ? (
+            <ProjectFilesPage
+              files={projectFiles}
+              currentUserId={currentUserId ?? ''}
+              isAdmin={isAdmin}
+              onUpload={() => setShowFileForm(true)}
+              onOpenFile={(path, name) => void openStorageFile(path, name)}
+              onMarkLatest={(item) => void markLatestVersion(item)}
+              onDelete={(item) => void deleteProjectFile(item)}
+            />
           ) : (
             <ActivityPage findings={activeFindings} onSelect={(finding) => setSelectedDetailId(finding.id)} />
           )}
@@ -527,7 +762,465 @@ function App() {
       {showForm && <FindingForm draft={draft} setDraft={setDraft} editing={editing} findings={activeFindings} manuscriptReferences={manuscriptReferences} saving={saving} error={error} onClose={() => setShowForm(false)} onSave={saveFinding} />}
       {showProfile && <ProfileModal profile={myProfile} email={currentUser?.email ?? ''} isAdmin={isAdmin} onClose={() => setShowProfile(false)} onSave={saveProfile} />}
       {showGoals && <ProjectGoalsModal settings={settings} isAdmin={isAdmin} onClose={() => setShowGoals(false)} onSave={saveWorkspaceSettings} />}
+      {showRefForm && <ReferenceFormModal editing={editingRef} references={manuscriptReferences} onClose={() => setShowRefForm(false)} onSave={saveLibraryReference} />}
+      {showFileForm && <ProjectFileFormModal onClose={() => setShowFileForm(false)} onSave={uploadProjectFile} />}
       {detail && <FindingDetail finding={detail} findings={activeFindings} history={history} comments={comments} currentUser={currentUser} isAdmin={isAdmin} commentText={commentText} setCommentText={setCommentText} commentLoading={commentLoading} onClose={() => setSelectedDetailId(null)} onComment={addComment} onEditComment={editComment} onDeleteComment={deleteComment} onClaim={() => void claimFinding(detail)} onEdit={() => { setSelectedDetailId(null); openEdit(detail) }} onStatus={(status) => void updateStatus(detail, status)} onMerge={(targetId) => void mergeFinding(detail, targetId)} />}
+    </div>
+  )
+}
+
+function ReferenceLibraryPage({ references, currentUserId, isAdmin, onAdd, onEdit, onDelete, onOpenFile, onCopy }: {
+  references: LibraryReference[]; currentUserId: string; isAdmin: boolean
+  onAdd: () => void; onEdit: (ref: LibraryReference) => void; onDelete: (ref: LibraryReference) => void
+  onOpenFile: (path: string, name?: string) => void; onCopy: (text: string, msg: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [year, setYear] = useState('All years')
+  const [onlyWithPdf, setOnlyWithPdf] = useState(false)
+
+  const years = useMemo(
+    () => Array.from(new Set(references.map((item) => item.year ? String(item.year) : '').filter(Boolean))).sort((a, b) => Number(b) - Number(a)),
+    [references],
+  )
+
+  const filtered = useMemo(() => references.filter((ref) => {
+    const q = query.trim().toLowerCase()
+    const hay = `${ref.title} ${ref.authors ?? ''} ${ref.journal ?? ''} ${ref.doi ?? ''} ${ref.summary ?? ''}`.toLowerCase()
+    const yearMatch = year === 'All years' || String(ref.year ?? '') === year
+    const pdfMatch = !onlyWithPdf || Boolean(ref.file_path)
+    return (!q || hay.includes(q)) && yearMatch && pdfMatch
+  }), [references, query, year, onlyWithPdf])
+
+  const formatCitation = (ref: LibraryReference) => {
+    const parts = [
+      ref.authors ? `${ref.authors}` : '',
+      ref.year ? `(${ref.year}).` : '',
+      `${ref.title}.`,
+      ref.journal ? `${ref.journal}.` : '',
+      ref.doi ? `https://doi.org/${normalizeDoi(ref.doi)}` : '',
+    ].filter(Boolean)
+    return parts.join(' ')
+  }
+
+  return (
+    <div className="library-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">SHARED REFERENCE LIBRARY</div>
+          <h1>Reference library</h1>
+          <p>Store papers, summaries, DOIs, and PDFs in one place to prevent duplicates and simplify citations.</p>
+        </div>
+        <button className="primary-button" onClick={onAdd}><Plus size={17} /> Add reference</button>
+      </div>
+
+      <div className="filter-toolbar">
+        <label className="search-box">
+          <Search size={17} />
+          <input placeholder="Search title, authors, DOI, summary…" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <FilterSelect value={year} onChange={setYear} label="Publication year" options={['All years', ...years]} />
+        <button type="button" className={`secondary-button filter-pill ${onlyWithPdf ? 'active' : ''}`} onClick={() => setOnlyWithPdf((v) => !v)}>
+          <FileText size={15} /> PDF attached
+        </button>
+      </div>
+
+      <div className="results-meta">
+        <span><strong>{filtered.length}</strong> {filtered.length === 1 ? 'reference' : 'references'}</span>
+      </div>
+
+      <div className="library-list">
+        {filtered.map((ref) => {
+          const cleanDoi = normalizeDoi(ref.doi)
+          const canManage = ref.added_by === currentUserId || isAdmin
+          return (
+            <article className="panel ref-card" key={ref.id}>
+              <div className="ref-card-head">
+                <div className="ref-card-main">
+                  <div className="ref-meta-line">
+                    {ref.year && <span className="ref-year">{ref.year}</span>}
+                    {ref.journal && <span className="ref-journal">{ref.journal}</span>}
+                    {ref.researcher && <span className="ref-adder">Added by {ref.researcher.display_name}</span>}
+                  </div>
+                  <h3 className="ref-title">{ref.title}</h3>
+                  {ref.authors && <p className="ref-authors">{ref.authors}</p>}
+                </div>
+                {canManage && (
+                  <div className="ref-manage">
+                    <button className="subtle-icon" title="Edit reference" aria-label="Edit reference" onClick={() => onEdit(ref)}><Pencil size={14} /></button>
+                    <button className="subtle-icon danger-icon" title="Delete reference" aria-label="Delete reference" onClick={() => onDelete(ref)}><Trash2 size={14} /></button>
+                  </div>
+                )}
+              </div>
+
+              {ref.summary && (
+                <div className="ref-summary">
+                  <span>Summary</span>
+                  <p>{ref.summary}</p>
+                </div>
+              )}
+
+              <div className="ref-actions">
+                {cleanDoi && (
+                  <>
+                    <a className="doi-link-chip" href={`https://doi.org/${cleanDoi}`} target="_blank" rel="noreferrer">
+                      <span>DOI · {cleanDoi}</span>
+                      <ExternalLink size={12} />
+                    </a>
+                    <button type="button" className="secondary-button ref-btn" onClick={() => onCopy(cleanDoi, 'DOI copied to clipboard.')}>
+                      <Copy size={14} /> Copy DOI
+                    </button>
+                  </>
+                )}
+                <button type="button" className="secondary-button ref-btn" onClick={() => onCopy(formatCitation(ref), 'Citation copied to clipboard.')}>
+                  <Copy size={14} /> Copy citation
+                </button>
+                {ref.file_path && (
+                  <button type="button" className="primary-button ref-btn" onClick={() => onOpenFile(ref.file_path!, ref.file_name ?? undefined)}>
+                    <FileText size={14} /> {ref.file_name ? `Open PDF (${formatFileSize(ref.file_size)})` : 'Open PDF'}
+                  </button>
+                )}
+              </div>
+            </article>
+          )
+        })}
+
+        {!filtered.length && (
+          <div className="empty-state">
+            <div className="empty-icon"><BookMarked size={22} /></div>
+            <h3>No references in library yet</h3>
+            <p>Add papers with their DOI, summary, and PDF so the whole team can reference them without duplicates.</p>
+            <button className="primary-button" onClick={onAdd}><Plus size={16} /> Add reference</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ReferenceFormModal({ editing, references, onClose, onSave }: {
+  editing: LibraryReference | null
+  references: LibraryReference[]
+  onClose: () => void
+  onSave: (input: {
+    id?: string; title: string; authors: string; year: string; journal: string; doi: string; summary: string
+    file: File | null; removeFile: boolean; existingFilePath?: string | null; existingFileName?: string | null; existingFileSize?: number | null
+  }) => Promise<string>
+}) {
+  const [title, setTitle] = useState(editing?.title ?? '')
+  const [authors, setAuthors] = useState(editing?.authors ?? '')
+  const [year, setYear] = useState(editing?.year ? String(editing.year) : '')
+  const [journal, setJournal] = useState(editing?.journal ?? '')
+  const [doi, setDoi] = useState(editing?.doi ?? '')
+  const [summary, setSummary] = useState(editing?.summary ?? '')
+  const [file, setFile] = useState<File | null>(null)
+  const [removeFile, setRemoveFile] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  const cleanDoi = normalizeDoi(doi)
+  const duplicateRef = useMemo(
+    () => (cleanDoi ? references.find((item) => item.id !== editing?.id && normalizeDoi(item.doi) === cleanDoi) : undefined),
+    [cleanDoi, references, editing?.id],
+  )
+  const similarTitle = useMemo(() => {
+    const q = title.trim().toLowerCase()
+    if (q.length < 6) return undefined
+    return references.find((item) => item.id !== editing?.id && (item.title.toLowerCase().includes(q) || q.includes(item.title.toLowerCase())))
+  }, [title, references, editing?.id])
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!title.trim() || duplicateRef) return
+    setFormError('')
+    setSaving(true)
+    const err = await onSave({
+      id: editing?.id,
+      title,
+      authors,
+      year,
+      journal,
+      doi,
+      summary,
+      file,
+      removeFile,
+      existingFilePath: editing?.file_path,
+      existingFileName: editing?.file_name,
+      existingFileSize: editing?.file_size,
+    })
+    setSaving(false)
+    if (err) setFormError(err)
+    else onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="form-modal" role="dialog" aria-modal="true" aria-labelledby="ref-form-title">
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">REFERENCE LIBRARY</div>
+            <h2 id="ref-form-title">{editing ? 'Edit reference' : 'Add reference to library'}</h2>
+            <p>Add paper details, a concise summary, DOI, and optional PDF file.</p>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="finding-form">
+          <label className="form-label">Paper title<input required value={title} placeholder="Full title of the scientific paper" onChange={(event) => setTitle(event.target.value)} /></label>
+          <div className="form-row-2">
+            <label className="form-label">Authors<input value={authors} placeholder="e.g. Mowlaei et al." onChange={(event) => setAuthors(event.target.value)} /></label>
+            <label className="form-label">Publication year<input type="number" min={1800} max={2100} value={year} placeholder="e.g. 2024" onChange={(event) => setYear(event.target.value)} /></label>
+          </div>
+          <div className="form-row-2">
+            <label className="form-label">Journal / Conference<input value={journal} placeholder="e.g. Cement and Concrete Composites" onChange={(event) => setJournal(event.target.value)} /></label>
+            <label className="form-label">DOI<input value={doi} placeholder="10.xxxx/xxxxx" onChange={(event) => setDoi(event.target.value)} /></label>
+          </div>
+          {duplicateRef && (
+            <div className="duplicate-warning">
+              <AlertTriangle size={16} />
+              <span>Duplicate DOI detected: “{duplicateRef.title}” is already in the library.</span>
+            </div>
+          )}
+          {!duplicateRef && similarTitle && (
+            <div className="reference-note">
+              <Sparkles size={16} />
+              <span>Similar paper already in library: “{similarTitle.title}”. Check before adding a duplicate.</span>
+            </div>
+          )}
+          <label className="form-label">Summary<textarea rows={4} value={summary} placeholder="Key methods, main results, and why this paper matters to our manuscript…" onChange={(event) => setSummary(event.target.value)} /></label>
+          <label className="form-label">
+            Paper file (PDF / document, max 50 MB)
+            <div className="file-upload-box">
+              <Paperclip size={16} />
+              <input type="file" accept=".pdf,.doc,.docx,.txt,.rtf" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setRemoveFile(false) }} />
+            </div>
+            {file && <small className="file-selected-note">{file.name} ({formatFileSize(file.size)})</small>}
+            {!file && editing?.file_name && !removeFile && (
+              <div className="existing-file-row">
+                <span>Current file: {editing.file_name}</span>
+                <button type="button" className="text-button" onClick={() => setRemoveFile(true)}>Remove file</button>
+              </div>
+            )}
+          </label>
+          {formError && <div className="auth-error"><AlertTriangle size={15} />{formError}</div>}
+          <div className="form-footer">
+            <span><ShieldCheck size={15} /> Protected against duplicate DOIs</span>
+            <div>
+              <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={saving || Boolean(duplicateRef)}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save reference'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function ProjectFilesPage({ files, currentUserId, isAdmin, onUpload, onOpenFile, onMarkLatest, onDelete }: {
+  files: ProjectFile[]; currentUserId: string; isAdmin: boolean
+  onUpload: () => void; onOpenFile: (path: string, name?: string) => void
+  onMarkLatest: (item: ProjectFile) => void; onDelete: (item: ProjectFile) => void
+}) {
+  const [categoryFilter, setCategoryFilter] = useState<'All files' | ProjectFileCategory>('All files')
+  const [query, setQuery] = useState('')
+
+  const latestManuscript = useMemo(() => {
+    const manuscripts = files.filter((item) => item.category === 'Manuscript Version')
+    return manuscripts.find((item) => item.is_latest) ?? manuscripts[0] ?? null
+  }, [files])
+
+  const filtered = useMemo(() => files.filter((item) => {
+    const q = query.trim().toLowerCase()
+    const hay = `${item.title} ${item.version_label ?? ''} ${item.description ?? ''} ${item.file_name}`.toLowerCase()
+    const catMatch = categoryFilter === 'All files' || item.category === categoryFilter
+    return catMatch && (!q || hay.includes(q))
+  }), [files, categoryFilter, query])
+
+  return (
+    <div className="files-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">MANUSCRIPT VERSIONS & ATTACHMENTS</div>
+          <h1>Project files</h1>
+          <p>Keep manuscript versions, explanatory notes, and shared team files organized in one place.</p>
+        </div>
+        <button className="primary-button" onClick={onUpload}><Upload size={16} /> Upload file</button>
+      </div>
+
+      {latestManuscript && (
+        <section className="panel latest-manuscript-card">
+          <div className="latest-badge"><Star size={14} /> Latest manuscript version</div>
+          <div className="latest-row">
+            <div>
+              <h2>
+                {latestManuscript.title}
+                {latestManuscript.version_label && <span className="version-pill">{latestManuscript.version_label}</span>}
+              </h2>
+              {latestManuscript.description && <p>{latestManuscript.description}</p>}
+              <small>
+                {latestManuscript.file_name}
+                {latestManuscript.file_size ? ` · ${formatFileSize(latestManuscript.file_size)}` : ''}
+                {latestManuscript.uploader ? ` · Uploaded by ${latestManuscript.uploader.display_name}` : ''}
+                {` · ${timeAgo(latestManuscript.created_at)}`}
+              </small>
+            </div>
+            <button className="primary-button" onClick={() => onOpenFile(latestManuscript.file_path, latestManuscript.file_name)}>
+              <ArrowDownToLine size={16} /> Download latest
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className="filter-toolbar">
+        <label className="search-box">
+          <Search size={17} />
+          <input placeholder="Search files, versions, notes…" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <FilterSelect
+          value={categoryFilter}
+          onChange={(value) => setCategoryFilter(value as 'All files' | ProjectFileCategory)}
+          label="File category"
+          options={['All files', ...projectFileCategories]}
+        />
+      </div>
+
+      <div className="results-meta">
+        <span><strong>{filtered.length}</strong> {filtered.length === 1 ? 'file' : 'files'}</span>
+      </div>
+
+      <div className="files-list">
+        {filtered.map((item) => {
+          const canManage = item.uploaded_by === currentUserId || isAdmin
+          const isLatest = latestManuscript?.id === item.id
+          return (
+            <article className="panel file-card" key={item.id}>
+              <div className="file-card-icon"><FileText size={20} /></div>
+              <div className="file-card-body">
+                <div className="file-card-tags">
+                  <span className="file-cat-pill">{item.category}</span>
+                  {item.version_label && <span className="version-pill">{item.version_label}</span>}
+                  {isLatest && <span className="latest-pill"><Star size={11} /> Latest</span>}
+                </div>
+                <h3 className="file-title">{item.title}</h3>
+                {item.description && <p className="file-desc">{item.description}</p>}
+                <small className="file-meta">
+                  {item.file_name}
+                  {item.file_size ? ` · ${formatFileSize(item.file_size)}` : ''}
+                  {item.uploader ? ` · ${item.uploader.display_name}` : ''}
+                  {` · ${timeAgo(item.created_at)}`}
+                </small>
+              </div>
+              <div className="file-card-actions">
+                <button className="primary-button ref-btn" onClick={() => onOpenFile(item.file_path, item.file_name)}>
+                  <ArrowDownToLine size={14} /> Download
+                </button>
+                {item.category === 'Manuscript Version' && !isLatest && canManage && (
+                  <button className="secondary-button ref-btn" onClick={() => onMarkLatest(item)}>
+                    <Star size={14} /> Set as latest
+                  </button>
+                )}
+                {canManage && (
+                  <button className="subtle-icon danger-icon" title="Delete file" aria-label="Delete file" onClick={() => onDelete(item)}>
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            </article>
+          )
+        })}
+
+        {!filtered.length && (
+          <div className="empty-state">
+            <div className="empty-icon"><FolderOpen size={22} /></div>
+            <h3>No project files yet</h3>
+            <p>Upload the latest manuscript draft, explanatory documents, or supporting figures for your team.</p>
+            <button className="primary-button" onClick={onUpload}><Upload size={16} /> Upload file</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ProjectFileFormModal({ onClose, onSave }: {
+  onClose: () => void
+  onSave: (input: { title: string; category: ProjectFileCategory; version_label: string; description: string; is_latest: boolean; file: File }) => Promise<string>
+}) {
+  const [category, setCategory] = useState<ProjectFileCategory>('Manuscript Version')
+  const [title, setTitle] = useState('')
+  const [versionLabel, setVersionLabel] = useState('')
+  const [description, setDescription] = useState('')
+  const [isLatest, setIsLatest] = useState(true)
+  const [file, setFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!title.trim()) {
+      setFormError('Please enter a file title.')
+      return
+    }
+    if (!file) {
+      setFormError('Please select a file to upload.')
+      return
+    }
+    setFormError('')
+    setSaving(true)
+    const err = await onSave({ title, category, version_label: versionLabel, description, is_latest: isLatest, file })
+    setSaving(false)
+    if (err) setFormError(err)
+    else onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="form-modal" role="dialog" aria-modal="true" aria-labelledby="file-form-title">
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">PROJECT FILES</div>
+            <h2 id="file-form-title">Upload project file</h2>
+            <p>Share a new manuscript version, explanatory note, or supporting dataset with the team.</p>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="finding-form">
+          <div className="form-row-2">
+            <label className="form-label">
+              File type
+              <select value={category} onChange={(event) => setCategory(event.target.value as ProjectFileCategory)}>
+                {projectFileCategories.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="form-label">
+              Version label (optional)
+              <input value={versionLabel} placeholder="e.g. v2.1" onChange={(event) => setVersionLabel(event.target.value)} />
+            </label>
+          </div>
+          <label className="form-label">Title<input required value={title} placeholder="e.g. Revised Manuscript Draft — Section 3 Updated" onChange={(event) => setTitle(event.target.value)} /></label>
+          <label className="form-label">Description / What changed<textarea rows={3} value={description} placeholder="Brief note about this version or explanatory file…" onChange={(event) => setDescription(event.target.value)} /></label>
+          {category === 'Manuscript Version' && (
+            <label className="checkbox-row">
+              <input type="checkbox" checked={isLatest} onChange={(event) => setIsLatest(event.target.checked)} />
+              <span>Mark as latest manuscript version</span>
+            </label>
+          )}
+          <label className="form-label">
+            Select file (max 50 MB)
+            <div className="file-upload-box">
+              <Upload size={16} />
+              <input type="file" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            </div>
+            {file && <small className="file-selected-note">{file.name} ({formatFileSize(file.size)})</small>}
+          </label>
+          {formError && <div className="auth-error"><AlertTriangle size={15} />{formError}</div>}
+          <div className="form-footer">
+            <span><ShieldCheck size={15} /> Accessible only to workspace researchers</span>
+            <div>
+              <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Uploading…' : 'Upload file'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
     </div>
   )
 }
