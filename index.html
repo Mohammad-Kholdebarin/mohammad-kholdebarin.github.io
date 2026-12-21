@@ -42,6 +42,742 @@ html:lang(fa) :is(p,h1,h2,h3,label,.side-nav button,.category-nav button,.side-a
 #root .sidebar button:hover {background:#ffffff14;color:#fff}
 #root .sidebar :is(nav,.category-nav) button.active {background:linear-gradient(115deg,#315bd6,#5949da);color:#fff;box-shadow:0 5px 16px #04112835}
 #root .sidebar button.active svg{color:white}
+#root .sidebar .nav-count{margin:0;margin-inline-start:auto;color:#d9e7ff;background:#ffffff16;border-radius:6px;padding:1px 6px}
+#root .sidebar .workspace-switch,#root .sidebar .team-mini{background:#ffffff09;border:1px solid #ffffff20;border-radius:14px;color:#b4c7ea;text-align:start;width:100%}
+#root .sidebar .workspace-switch{cursor:pointer}
+#root .sidebar .workspace-switch:hover{background:#ffffff16;border-color:#ffffff38}
+#root .sidebar :is(.workspace-switch,.team-mini) strong {color:#f5f8ff;font-size:13px}
+#root .sidebar :is(.workspace-switch,.team-mini) :is(span,small):not(.avatar,.workspace-icon){color:#b4c7ea;font-size:11px}
+#root .sidebar .workspace-icon{background:#334d78;color:#e3ecff}
+#root .sidebar-bottom{border-color:#ffffff20}
+#root .sidebar .mobile-close{color:white}
+#root .topbar {background:var(--surface);color:var(--ink);border-color:var(--line);display:flex;align-items:center;gap:12px;height:auto;min-height:70px;padding-block:9px;box-sizing:border-box}
+#root .topbar-actions {gap:14px;display:flex;align-items:center}
+#root .breadcrumb{font-size:13px;color:var(--muted)}
+#root .user-chip{border:1px solid transparent;border-radius:24px;padding:4px 12px 4px 5px;background:var(--sub);gap:9px;display:flex;align-items:center;text-align:start;cursor:pointer}
+#root .user-chip:hover{border-color:var(--line);background:var(--soft-blue)}
+#root .user-chip .avatar,#root .profile-header .avatar {background:linear-gradient(125deg,#335bd1,#7043c7);color:white;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:12px;border:0}
+#root .profile-header{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:16px;border-radius:12px;background:var(--sub);border:1px solid var(--line)}
+#root .profile-header .avatar{width:42px;height:42px;font-size:14px}
+#root .profile-header strong{display:block;font-size:14px;color:var(--ink)}
+#root .profile-header small{display:block;font-size:12px;color:var(--muted)}
+#root .settings-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 14px;padding:12px 14px;border-radius:12px;background:var(--sub);border:1px solid var(--line)}
+#root .settings-summary span{display:block;font-size:12px;color:var(--muted)}
+#root .settings-summary strong{display:block;font-size:18px;font-weight:700;color:var(--ink);margin-top:2px}
+#root .form-label{font-size:12.5px}
+#root .form-label input,#root .form-label textarea,#root .form-label select{font-size:13.5px;min-height:40px;padding:9px 12px;border-radius:9px}
+#root .form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#root .file-upload-box{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;background:var(--sub)}
+#root .file-upload-box input[type=file]{border:0;padding:0;min-height:0;background:transparent;font-size:12.5px}
+#root .file-selected-note{display:block;margin-top:4px;color:var(--accent-text);font-size:12px;font-weight:500}
+#root .existing-file-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:var(--muted)}
+#root .checkbox-row{display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-size:13px;color:var(--ink);cursor:pointer}
+#root .checkbox-row input{width:16px;height:16px;accent-color:#3758d7}
+#root .filter-pill{min-height:36px;padding-inline:12px;font-size:12px}
+#root .filter-pill.active{background:var(--soft-blue);color:var(--accent-text);border-color:var(--accent)}
+#root .library-list,#root .files-list{display:grid;gap:12px}
+#root .ref-card{display:grid;gap:12px;padding:20px}
+#root .ref-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#root .ref-card-main{min-width:0;flex:1}
+#root .ref-meta-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;font-size:11.5px;color:var(--muted)}
+#root .ref-year{padding:2px 8px;border-radius:99px;background:var(--soft-blue);color:var(--accent-text);font-weight:700}
+#root .ref-journal{font-weight:600;color:var(--ink)}
+#root .ref-title{margin:0;font-size:16px;font-weight:700;color:var(--ink);line-height:1.45}
+#root .ref-authors{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+#root .ref-manage{display:flex;gap:4px;flex-shrink:0}
+#root .ref-summary{padding:12px 14px;border-radius:12px;background:var(--sub);border:1px solid var(--line)}
+#root .ref-summary span{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+#root .ref-summary p{margin:0;font-size:13px;line-height:1.65;color:var(--ink);white-space:pre-wrap}
+#root .ref-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#root .doi-link-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;background:var(--sub);border:1px solid var(--line);color:var(--accent-text);font-size:12px;font-weight:600;text-decoration:none;direction:ltr}
+#root .doi-link-chip:hover{background:var(--soft-blue)}
+#root .ref-btn{min-height:34px;padding-inline:12px;font-size:12px;border-radius:9px}
+#root .latest-manuscript-card{margin-bottom:16px;background:linear-gradient(112deg,#183995,#374cc2 60%,#6842ca)!important;color:white!important;border:0!important}
+#root .latest-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:#ffffff22;color:#fff;font-size:11px;font-weight:700;margin-bottom:10px}
+#root .latest-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#root .latest-row h2{margin:0 0 6px;font-size:19px;color:#fff!important;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#root .latest-row p{margin:0 0 8px;font-size:13px;color:#e6ecff!important}
+#root .latest-row small{font-size:12px;color:#cdd8ff!important}
+#root .latest-manuscript-card .primary-button{background:#fff;color:#2744b5!important}
+#root .latest-manuscript-card .primary-button:hover{background:#eef3ff}
+#root .version-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:#ffffff24;color:#fff;font-size:11px;font-weight:700;direction:ltr}
+#root .file-card .version-pill{background:var(--soft-blue);color:var(--accent-text)}
+#root .file-card{display:flex;align-items:center;gap:14px;padding:16px 18px}
+#root .file-card-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:var(--soft-blue);color:var(--accent-text)}
+#root .file-card-body{min-width:0;flex:1}
+#root .file-card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+#root .file-cat-pill{padding:2px 8px;border-radius:99px;background:var(--sub);color:var(--muted);font-size:11px;font-weight:600}
+#root .latest-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:#e5f7ee;color:#1e7e57;font-size:11px;font-weight:700}
+#root .file-title{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
+#root .file-desc{margin:4px 0;font-size:12.5px;color:var(--muted);line-height:1.55}
+#root .file-meta{display:block;font-size:11.5px;color:var(--muted)}
+#root .file-card-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#root .comment-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#root .comment-edited{font-size:10px;padding:1px 6px;border-radius:99px;background:var(--sub);color:var(--muted)}
+#root .comment-actions{display:inline-flex;align-items:center;gap:2px;margin-inline-start:auto}
+#root .comment-actions .subtle-icon{width:24px;height:24px}
+#root .danger-icon:hover{color:#c94c4c!important;background:#fdecec!important}
+#root .comment-edit-box{margin-top:8px;display:grid;gap:8px}
+#root .comment-edit-box textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;resize:vertical}
+#root .comment-edit-actions{display:flex;justify-content:flex-end;gap:6px}
+#root .comment-edit-actions button{min-height:30px;padding-inline:12px;font-size:12px}
+#root .user-chip strong {font-size:13px;display:block;max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+#root .user-chip div span{font-size:11px;color:var(--muted)}
+#pt-tools {display:flex;align-items:center;gap:5px;margin-inline-start:auto;direction:ltr;z-index:5;flex-shrink:0}
+#pt-tools.pt-floating {position:fixed;top:16px;inset-inline-end:18px;direction:inherit}
+#pt-tools button {background:var(--surface);color:var(--ink);border:1px solid var(--line);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:38px;height:38px;border-radius:12px;padding:0 10px;cursor:pointer;box-shadow:var(--shadow)}
+#pt-tools button:hover {background:var(--sub);color:var(--accent-text)}
+#pt-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#root button,#pt-tools button,#root .metric-card {transition:background-color .18s,box-shadow .18s,transform .18s,border-color .18s}
+#root :is(button,input,textarea,select):focus-visible,#pt-tools button:focus-visible {outline:3px solid #71aaff;outline-offset:3px}
+#root .page-content {max-width:1580px;margin:auto}
+#root :is(.page-heading,.welcome-row) h1{font-size:clamp(23px,2.1vw,33px);letter-spacing:-.9px;color:var(--ink)}
+#root :is(.welcome-row,.page-heading,.panel-heading) p,#root .metric-note {color:var(--muted);font-size:13px}
+#root :is(.eyebrow,.side-label){font-size:11px;color:var(--muted)}
+#root :is(.primary-button,.secondary-button){border-radius:12px;min-height:42px;padding-inline:18px;font-size:14px;font-weight:600}
+#root .primary-button{background:#3758d7;color:#fff;border:0;box-shadow:0 5px 12px #2244ba23}
+#root .secondary-button{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+#root :is(.primary-button,.secondary-button,.metric-card):hover {transform:translateY(-2px);box-shadow:var(--lift)}
+#root .primary-button:hover{background:#2946b8}
+#root .overview-banner,#root .auth-story{position:relative;overflow:hidden;background:radial-gradient(ellipse at 86% 135%,#9783ff 0%,transparent 46%),linear-gradient(112deg,#183995,#374cc2 55%,#6842ca);color:white;border:0}
+#root .overview-banner{border-radius:22px;min-height:190px;padding:27px 32px;box-sizing:border-box;margin-bottom:20px;isolation:isolate}
+#root :is(.overview-banner,.auth-story):before{content:'';pointer-events:none;position:absolute;inset:0;background:radial-gradient(#ffffff30 1px,transparent 1.25px) 0 0/19px 19px;mask-image:linear-gradient(90deg,transparent 35%,#000)}
+#root .banner-content {max-width:70%;position:relative;z-index:1}
+#root .banner-content h2 {font-size:clamp(21px,2vw,30px);color:white;letter-spacing:-.6px;margin:9px 0}
+#root .banner-content p,#root .auth-story p{color:#e6ecff;font-size:14px;line-height:1.65}
+#root .banner-kicker,#root .auth-story .eyebrow {color:#e2e8ff;font-size:11px}
+#root .banner-link {font-size:14px;color:white;display:inline-flex;gap:7px;align-items:center}
+#root .banner-link:hover{text-decoration:underline}
+#root .banner-art {opacity:1;right:auto;inset-inline-end:3%;pointer-events:none}
+#root .banner-art :is(.art-ring,.banner-orbit){border-color:#ffffff54}
+#root .banner-art .art-center{background:white;color:#534bc8;box-shadow:0 0 0 12px #ffffff18,0 10px 28px #20109055;transform:rotate(-9deg)}
+#root :is(.panel,.metric-card,.finding-card,.activity-panel,.filter-toolbar,.empty-state,.auth-card,.setup-card){background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);color:var(--ink)}
+#root .metric-card {padding:19px;min-height:143px}
+#root .metric-label {position:static;display:inline-block;vertical-align:middle;font-size:14px;color:var(--muted);font-weight:600;margin-inline-start:8px}
+#root .metric-value {font-size:30px;font-weight:750;color:var(--ink);margin-top:8px}
+#root .metric-icon{width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin:0}
+#root .metric-spark{right:auto;inset-inline-end:15px;opacity:.7}
+#root .panel-heading h3 {font-size:17px;color:var(--ink)}
+#root .panel {padding:22px;min-width:0}
+#root .progress-track {background:var(--sub);height:8px;border-radius:12px}
+#root .progress-track>*{background:linear-gradient(90deg,#3269df,#8956e6);border-radius:12px}
+#root .donut {transform:none;box-shadow:0 0 0 7px var(--sub);transition:transform .2s}
+#root .donut:hover{transform:scale(1.04)}
+#root .donut>div{transform:none;background:var(--surface)}
+#root .donut strong{font-size:26px;color:var(--ink)}
+#root .donut span{color:var(--muted);font-size:12px}
+#root :is(.link-button,.text-button,.auth-toggle button){color:var(--accent-text)}
+#root .auth-card {padding:clamp(20px,3vw,42px);max-width:495px;width:100%;box-sizing:border-box}
+#root .auth-panel {padding-top:80px;padding-bottom:48px}
+#root .auth-card :is(h2,label){color:var(--ink)}
+#root .auth-card :is(p,.auth-toggle,.auth-security){color:var(--muted)}
+#root :is(input,textarea,select){background-color:var(--surface);border-color:var(--line);color:var(--ink)}
+#root :is(input[type=email],input[type=password],input[type=url]){direction:ltr;text-align:left}
+#root .auth-story .story-content,#root .auth-story .brand-lockup{position:relative;z-index:1}
+#root .sidebar .side-action:has(.lucide-moon,.lucide-sun){display:none}
+html[data-theme=dark] #root :is(.detail-panel,.form-modal,.more-filter-menu,.activity-entry,.comment,.detail-section,.quick-action,.recent-item,.form-footer,.search-box,.modal-header,.detail-top,.edit-history,.finding-card-main,.filter-select,.status-control,.card-bottom,.detail-scroll,.finding-form,.discussion,.comment-form,.activity-date,.duplicate-alert,.reference-note,.similar-panel,.merge-controls,.history-entry,.category-targets,.detail-fields,.detail-controls,.discussion-heading,.comment-list,.detail-actions,.detail-timestamps) {background-color:var(--surface);border-color:var(--line);color:var(--ink)}
+html[data-theme=dark] #root :is(.main-area,.auth-card,.detail-panel,.form-modal,.setup-card) :is(h1,h2,h3,h4,label,strong,p,small,time,dt,dd,span,button,div):not(.overview-banner *,.overview-banner,.latest-manuscript-card *,.latest-manuscript-card,.avatar,.metric-icon,.primary-button,.danger-button,.status-pill,.severity,.verification,.category-dot,.quick-icon,.claim-chip,.doi-tag,.duplicate-warning,.auth-error,.notice,.error-banner,.nav-count,.progress-track *,.legend-blue,.legend-gray,.latest-pill) {color:var(--ink)}
+html[data-theme=dark] #root :is(.main-area,.detail-panel,.auth-card,.form-modal) :is(p,small,time,.metric-label,.metric-note,.eyebrow,.auth-toggle,.auth-security,.researcher-line span,.completion-legend span,.user-chip div span,.page-footer,.breadcrumb span,.ref-authors,.file-desc,.file-meta):not(.overview-banner *,.latest-manuscript-card *){color:var(--muted)}
+html[data-theme=dark] #root :is(.quick-action,.recent-item,.icon-button,.filter-select,.claim-button,.secondary-button):hover{background:var(--sub)}
+html[data-theme=dark] #root :is(.finding-tags span,.status-pill,.verification,.severity,.claim-chip,.doi-tag,.claim-button,.more-filters,.comment-form textarea,.detail-fields>div,.history-entry,.comment,.duplicate-alert,.soft-empty,.search-box,.detail-controls select,.profile-header,.settings-summary,.ref-summary,.file-upload-box,.doi-link-chip,.file-cat-pill){background:var(--sub);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] #root .latest-pill{background:#163d2d;color:#7ee0b4}
+html[data-theme=dark] #root :is(.progress-track,.top-divider){background:var(--line)}
+html[data-theme=dark] #root .metric-icon svg{color:#2548b1}
+html[dir=rtl] #root :is(.welcome-row,.page-heading,.panel,.metric-card,.auth-card,.finding-card,.form-modal,.story-content,.detail-panel,.overview-banner,.quick-action,.recent-item,.category-nav button,.side-nav button,.finding-title){text-align:right}
+html[dir=rtl] #root :is(.lucide-arrow-right,.lucide-arrow-left){transform:scaleX(-1)}
+html[dir=rtl] #root .overview-banner{background:radial-gradient(ellipse at 12% 130%,#9376ff,transparent 50%),linear-gradient(250deg,#153995,#344fc6,#6145c9)}
+html[dir=rtl] #root .overview-banner:before{transform:scaleX(-1)}
+html[dir=rtl] #root .filter-select svg {right:auto;left:8px}
+html[dir=rtl] #root .filter-select select{padding-inline:10px 28px}
+html[dir=rtl] #root .status-control svg {right:auto;left:6px}
+html[dir=rtl] #root .status-control select {padding-inline:8px 24px}
+html[dir=rtl] #root .more-filter-menu{right:auto;left:0}
+html[dir=rtl] #root .user-chip {padding:4px 5px 4px 12px}
+html[dir=rtl] #root .sidebar :is(.side-action,.mobile-close) {margin-left:0;margin-right:0}
+html[dir=rtl] #root .sidebar .mobile-close {margin-inline-start:auto}
+html[dir=rtl] #root .metric-note{padding-inline-end:40px}
+@media(min-width:651px){
+ html[dir=rtl] #root .finding-card-side{padding-left:0;padding-right:14px;border-left:0;border-right:1px solid var(--line)}
+}
+@media(max-width:1120px){#root .breadcrumb{display:none}#root .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){
+ #root .sidebar{position:fixed;top:0;z-index:12;max-width:88vw}
+ html[dir=rtl] #root .sidebar{left:auto;right:0;transform:translateX(110%)}
+ #root .sidebar.sidebar-open,html[dir=rtl] #root .sidebar.sidebar-open{transform:translateX(0)}
+ #root .topbar{gap:7px}#root .topbar-actions{gap:8px}
+ #root .banner-art{transform:scale(.75);inset-inline-end:0}
+ #root .page-content{padding-inline:18px}
+}
+@media(max-width:650px){
+ #root .topbar {min-height:60px;padding-inline:12px}
+ #root .overview-banner{padding:21px;min-height:0;border-radius:18px}
+ #root .banner-content{max-width:100%}#root .banner-art{display:none}
+ #root .metric-card,#root .panel{padding:15px}
+ #root .metric-note{font-size:12px;padding:0!important}#root .metric-spark{display:none}
+ #root .user-chip{padding:0!important}#root .user-chip div{display:none}
+ #root .auth-panel{padding:80px 14px 32px}
+ #root .heading-actions{flex-wrap:wrap}
+ #root .welcome-row{flex-wrap:wrap}
+ #root .auth-story{padding-top:80px}
+ #root .metric-grid{gap:10px}
+ #root .auth-card{padding:20px}
+ #root .form-row-2{grid-template-columns:1fr}
+ #root .file-card{flex-direction:column;align-items:flex-start}
+ #root .file-card-actions{width:100%;justify-content:flex-end}
+ #pt-tools.pt-floating{top:12px;inset-inline-end:12px}
+}
+@media(prefers-reduced-motion:reduce){#root *,#pt-tools *{transition:none!important;animation:none!important}}
+#root .sidebar .side-action[hidden]{display:none}
+#root .category-nav button b{margin:0;margin-inline-start:auto;color:#c5d5ef}
+#root .sidebar .category-nav button span{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+#root .sidebar .category-nav button{height:auto;padding-block:9px}
+#root :is(.progress-pct,.metric-value,.donut strong,.researcher-line span,.category-targets b,.settings-summary strong){direction:ltr;unicode-bidi:isolate}
+#root .sidebar .workspace-switch{min-height:56px}
+#root .topbar .mobile-menu{color:var(--ink)}
+#root .sidebar .brand-lockup>div:not(.brand-mark)>span{line-height:1.5}
+#root .auth-card input{font-size:15px}
+#root .auth-story .story-footer{color:#e2ebff}
+#root .metric-value{display:block;text-align:start}
+html[dir=rtl] #root .metric-value{text-align:right}
+#root :is(.researcher-progress,.progress-list,.metric-card,.welcome-row,.heading-actions,.category-targets,.sidebar-bottom){min-width:0}
+#root .sidebar>*{flex-shrink:0}
+#root :is(.heading-actions,.auth-toggle){flex-wrap:wrap}
+#root .heading-actions button{white-space:normal}
+@media(min-width:851px){#root .sidebar{width:274px;flex:0 0 274px}#root .sidebar .mobile-close{display:none}}
+@media(max-width:850px){#root .sidebar{height:100dvh;overflow-y:auto;min-height:0}#root .sidebar .mobile-close{display:inline-flex}}
+@media(max-width:475px){#root .metric-card .metric-label{display:block;margin:7px 0 0}#root .metric-card{padding:12px}#root .page-content{padding-inline:12px}#root .metric-label{font-size:13px}}
+#root .progress-pct,#root .category-targets b {unicode-bidi:isolate}
+#root .metric-spark{pointer-events:none}
+#root .auth-card input::placeholder,#root .form-modal input::placeholder,#root textarea::placeholder{color:var(--muted)}
+html[data-theme=dark] #root :is(.detail-panel,.form-modal,.auth-panel,.main-area) :is(.primary-button,.primary-button svg,.primary-button span){color:white}
+html[data-theme=dark] #root .latest-manuscript-card :is(.primary-button,.primary-button svg,.primary-button span){color:#2744b5}
+html[data-theme=dark] #root .main-area .user-chip .avatar,html[data-theme=dark] #root .profile-header .avatar{color:white}
+#root .sidebar .workspace-switch .workspace-icon{color:#e2ecff}
+html[dir=rtl] #root .researcher-line span{display:inline-flex;gap:4px}
+#root .category-nav button b{flex-shrink:0}
+#root .sidebar .category-nav button{white-space:normal}
+#root :is(.activity-entry,.finding-description,.detail-fields,.comment p,.researcher-line strong,.ref-summary p,.file-desc){overflow-wrap:anywhere}
+@media(max-width:850px){html,body{overflow-x:clip}#root .sidebar{min-height:0}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(() => {
+  'use strict';
+  const labels = new Map(Object.entries({
+  "Overview": "نمای کلی",
+  "All findings": "همه یافته‌ها",
+  "Reference library": "کتابخانه منابع",
+  "Project files": "فایل‌های پروژه",
+  "Activity": "فعالیت‌ها",
+  "Sign out": "خروج از حساب",
+  "Manuscript project": "پروژه مقاله",
+  "Collaborative review": "بازبینی گروهی",
+  "WORKSPACE": "فضای کار",
+  "CATEGORIES": "دسته‌بندی‌ها",
+  "RESEARCH WORKSPACE": "فضای پژوهشی",
+  "Opening your research workspace…": "در حال باز کردن فضای پژوهشی…",
+  "Shared workspace": "فضای کار مشترک",
+  "Shared research workspace": "فضای پژوهشی مشترک",
+  "researchers": "پژوهشگر",
+  "researcher": "پژوهشگر",
+  "Researcher": "پژوهشگر",
+  "Administrator": "مدیر",
+  "Open menu": "باز کردن منو",
+  "Close menu": "بستن منو",
+  "Help": "راهنما",
+  "SHARED REFERENCE LIBRARY": "کتابخانه مشترک منابع",
+  "Store papers, summaries, DOIs, and PDFs in one place to prevent duplicates and simplify citations.": "مقالات، خلاصه‌ها، DOI و فایل‌های PDF را یکجا نگه دارید تا از تکرار جلوگیری شود و رفرنس‌زنی ساده‌تر شود.",
+  "Add reference": "افزودن منبع",
+  "Search title, authors, DOI, summary…": "جست‌وجو در عنوان، نویسنده، DOI یا خلاصه…",
+  "PDF attached": "دارای فایل PDF",
+  "reference": "منبع",
+  "references": "منبع",
+  "Summary": "خلاصه مقاله (Summary)",
+  "Copy DOI": "کپی DOI",
+  "Copy citation": "کپی رفرنس",
+  "Open PDF": "باز کردن PDF",
+  "DOI copied to clipboard.": "شناسه DOI کپی شد.",
+  "Citation copied to clipboard.": "متن رفرنس کپی شد.",
+  "Edit reference": "ویرایش منبع",
+  "Delete reference": "حذف منبع",
+  "No references in library yet": "هنوز منبعی در کتابخانه ثبت نشده",
+  "Add papers with their DOI, summary, and PDF so the whole team can reference them without duplicates.": "مقالات را همراه با DOI، خلاصه و فایل PDF اضافه کنید تا همه اعضای تیم بدون تکرار از آن‌ها استفاده کنند.",
+  "REFERENCE LIBRARY": "کتابخانه منابع",
+  "Add reference to library": "افزودن مقاله به کتابخانه",
+  "Add paper details, a concise summary, DOI, and optional PDF file.": "مشخصات مقاله، خلاصه، DOI و فایل PDF را وارد کنید.",
+  "Paper title": "عنوان مقاله",
+  "Full title of the scientific paper": "عنوان کامل مقاله علمی",
+  "Journal / Conference": "مجله یا کنفرانس",
+  "Key methods, main results, and why this paper matters to our manuscript…": "روش کار، یافته‌های کلیدی و کاربرد این مقاله برای پژوهش ما…",
+  "Paper file (PDF / document, max 50 MB)": "فایل مقاله (PDF یا سند، حداکثر ۵۰ مگابایت)",
+  "Remove file": "حذف فایل",
+  "Protected against duplicate DOIs": "محافظت‌شده در برابر DOI تکراری",
+  "Save reference": "ذخیره منبع",
+  "Reference added to library.": "مقاله به کتابخانه منابع اضافه شد.",
+  "Reference updated in library.": "اطلاعات منبع به‌روزرسانی شد.",
+  "Reference removed from library.": "منبع از کتابخانه حذف شد.",
+  "This DOI already exists in the reference library.": "این DOI قبلاً در کتابخانه منابع ثبت شده است.",
+  "MANUSCRIPT VERSIONS & ATTACHMENTS": "نسخه‌های مقاله و فایل‌های پیوست",
+  "Keep manuscript versions, explanatory notes, and shared team files organized in one place.": "نسخه‌های مختلف مقاله، فایل‌های توضیحی و پیوست‌های تیمی را منظم و در دسترس همه نگه دارید.",
+  "Upload file": "آپلود فایل",
+  "Latest manuscript version": "آخرین نسخه مقاله",
+  "Download latest": "دانلود آخرین نسخه",
+  "Search files, versions, notes…": "جست‌وجو در نام فایل، نسخه یا توضیحات…",
+  "All files": "همه فایل‌ها",
+  "Manuscript Version": "نسخه مقاله",
+  "Explanatory File": "فایل توضیحی",
+  "Data & Figures": "داده‌ها و نمودارها",
+  "Other": "سایر",
+  "file": "فایل",
+  "files": "فایل",
+  "Latest": "آخرین نسخه",
+  "Download": "دانلود",
+  "Set as latest": "تنظیم به عنوان آخرین نسخه",
+  "Delete file": "حذف فایل",
+  "No project files yet": "هنوز فایلی آپلود نشده است",
+  "Upload the latest manuscript draft, explanatory documents, or supporting figures for your team.": "آخرین نسخه مقاله، فایل‌های توضیحی یا نمودارها را برای دسترسی تیم آپلود کنید.",
+  "PROJECT FILES": "فایل‌های پروژه",
+  "Upload project file": "آپلود فایل پروژه",
+  "Share a new manuscript version, explanatory note, or supporting dataset with the team.": "نسخه جدید مقاله، فایل توضیحی یا فایل داده را با تیم به اشتراک بگذارید.",
+  "File type": "نوع فایل",
+  "Version label (optional)": "شماره نسخه (اختیاری)",
+  "Title": "عنوان",
+  "Description / What changed": "توضیحات / تغییرات این نسخه",
+  "Brief note about this version or explanatory file…": "توضیح کوتاه درباره این نسخه یا فایل…",
+  "Mark as latest manuscript version": "ثبت به عنوان آخرین نسخه مقاله",
+  "Select file (max 50 MB)": "انتخاب فایل (حداکثر ۵۰ مگابایت)",
+  "Accessible only to workspace researchers": "فقط برای پژوهشگران این فضا قابل دسترس است",
+  "Uploading…": "در حال آپلود…",
+  "File uploaded to project files.": "فایل با موفقیت آپلود شد.",
+  "Updated latest manuscript version.": "آخرین نسخه مقاله به‌روزرسانی شد.",
+  "File deleted.": "فایل حذف شد.",
+  "Project goals": "اهداف پروژه",
+  "Project goals & settings": "تنظیمات و اهداف پروژه",
+  "Configure project goals": "تنظیم اهداف پروژه",
+  "Edit goals": "ویرایش اهداف",
+  "Account & profile settings": "تنظیمات حساب کاربری",
+  "ACCOUNT SETTINGS": "تنظیمات حساب کاربری",
+  "Your profile": "پنل کاربری شما",
+  "Update your personal display name or account password.": "نام نمایشی یا رمز عبور حساب خود را ویرایش کنید.",
+  "Display name": "نام نمایشی",
+  "Your full name": "نام و نام خانوادگی شما",
+  "CHANGE PASSWORD (OPTIONAL)": "تغییر رمز عبور (اختیاری)",
+  "New password": "رمز عبور جدید",
+  "Confirm new password": "تکرار رمز عبور جدید",
+  "Leave blank to keep current password": "برای حفظ رمز فعلی، خالی بگذارید",
+  "Repeat new password": "رمز عبور جدید را تکرار کنید",
+  "Visible to all workspace members": "برای همه اعضای تیم قابل مشاهده است",
+  "Save profile": "ذخیره پروفایل",
+  "Profile updated.": "پروفایل به‌روزرسانی شد.",
+  "Profile and password updated.": "پروفایل و رمز عبور به‌روزرسانی شد.",
+  "Display name cannot be empty.": "نام نمایشی نمی‌تواند خالی باشد.",
+  "Password must be at least 8 characters.": "رمز عبور باید حداقل ۸ کاراکتر باشد.",
+  "Passwords do not match.": "رمز عبور و تکرار آن یکسان نیستند.",
+  "PROJECT GOALS": "اهداف پروژه",
+  "Workspace goals & targets": "تنظیمات و اهداف پروژه",
+  "Configure team size and submission targets for each category.": "تعداد اعضای تیم و هدف ثبت یافته در هر دسته‌بندی را تنظیم کنید.",
+  "Project name": "نام پروژه",
+  "Project subtitle": "زیرعنوان پروژه",
+  "Number of researchers": "تعداد پژوهشگران",
+  "PER-RESEARCHER CATEGORY TARGETS": "سهمیه هر پژوهشگر در هر دسته‌بندی",
+  "Target per researcher": "هدف هر پژوهشگر",
+  "Total project target": "هدف کل پروژه",
+  "Only workspace administrators can modify project goals.": "فقط مدیران فضا می‌توانند اهداف پروژه را تغییر دهند.",
+  "Applies to all dashboard progress charts": "روی تمام نمودارهای پیشرفت داشبورد اعمال می‌شود",
+  "Save goals": "ذخیره اهداف",
+  "Project goals updated.": "اهداف پروژه به‌روزرسانی شد.",
+  "Edited": "ویرایش‌شده",
+  "Edit comment": "ویرایش دیدگاه",
+  "Delete comment": "حذف دیدگاه",
+  "Comment updated.": "دیدگاه ویرایش شد.",
+  "Comment deleted.": "دیدگاه حذف شد.",
+  "Novelty Improvements": "تقویت نوآوری",
+  "Literature Review Improvements": "بهبود مرور پیشینه",
+  "Major Problems": "مشکلات اصلی",
+  "Improvement Opportunities": "فرصت‌های بهبود",
+  "New Scientific References": "منابع علمی جدید",
+  "Good morning": "صبح بخیر",
+  "Make your next manuscript revision count.": "برای بازبینی بعدی مقاله برنامه‌ریزی کنید.",
+  "Final report": "گزارش نهایی",
+  "Add finding": "ثبت یافته",
+  "MANUSCRIPT REVISION": "بازبینی مقاله",
+  "Small discoveries. Stronger science.": "هر یافته، یک گام به سوی مقاله‌ای بهتر",
+  "Four researchers, one shared goal. Capture every insight and build a more compelling paper together.": "چهار پژوهشگر روی یک مقاله کار می‌کنند. یافته‌های خود را ثبت کنید و با هم مقاله را بهتر کنید.",
+  "Explore all findings": "مشاهده همه یافته‌ها",
+  "Total findings": "کل یافته‌ها",
+  "Across all categories": "در همه دسته‌ها",
+  "Completed tasks": "کارهای تکمیل‌شده",
+  "In progress": "در حال انجام",
+  "Active and awaiting review": "فعال و در انتظار بررسی",
+  "Your contributions": "مشارکت‌های شما",
+  "Findings submitted by you": "یافته‌های ثبت‌شده شما",
+  "Team contribution": "مشارکت اعضای تیم",
+  "Your collaborators will appear here once they join.": "پس از پیوستن همکاران، نامشان اینجا نمایش داده می‌شود.",
+  "Project completion": "پیشرفت پروژه",
+  "complete": "تکمیل شده",
+  "Completed / accepted": "تکمیل یا پذیرفته شده",
+  "Expected tasks remaining": "کارهای باقی‌مانده",
+  "No duplicate DOIs found": "شناسه DOI تکراری پیدا نشد",
+  "Potential DOI duplicates": "شناسه‌های DOI احتمالاً تکراری",
+  "Review matching references before merging.": "منابع مشابه را پیش از ادغام بررسی کنید.",
+  "Reference list is looking clear.": "فهرست منابع تکراری ندارد.",
+  "Recent activity": "فعالیت‌های اخیر",
+  "The latest updates from your team": "آخرین تغییرات تیم",
+  "View all": "مشاهده همه",
+  "Start your shared review": "بازبینی گروهی را شروع کنید",
+  "Add the first finding to make it visible to your team.": "اولین یافته را ثبت کنید تا اعضای تیم آن را ببینند.",
+  "Add your first finding": "ثبت اولین یافته",
+  "Quick actions": "دسترسی سریع",
+  "Keep your review moving": "ادامه بازبینی",
+  "Capture a new insight": "ثبت نکته‌ای تازه",
+  "Explore database": "مشاهده پایگاه داده",
+  "Search team contributions": "جست‌وجو در یافته‌های تیم",
+  "Export workspace": "دریافت خروجی",
+  "Download data as JSON": "دریافت داده‌ها با فرمت JSON",
+  "Every perspective matters.": "دیدگاه شما ارزشمند است.",
+  "You've contributed": "تاکنون",
+  "finding": "یافته",
+  "findings": "یافته",
+  "so far.": "ثبت کرده‌اید.",
+  "Papertrail research workspace": "فضای پژوهشی پیپرتریل",
+  "Made for better science": "برای پژوهشی بهتر",
+  "SHARED RESEARCH DATABASE": "پایگاه مشترک پژوهش",
+  "Explore ideas, findings and references from your research team.": "ایده‌ها، یافته‌ها و منابع تیم خود را مرور کنید.",
+  "Search findings, evidence, DOI…": "جست‌وجوی یافته، شواهد یا DOI…",
+  "More filters": "فیلترهای بیشتر",
+  "Severity": "شدت",
+  "Publication year": "سال انتشار",
+  "Reference verification": "اعتبارسنجی منبع",
+  "Export CSV": "دریافت CSV",
+  "No findings match your filters": "یافته‌ای با این فیلترها پیدا نشد",
+  "Try adjusting your search or add a new finding to the workspace.": "جست‌وجو را تغییر دهید یا یافته‌ای تازه ثبت کنید.",
+  "Add a finding": "ثبت یافته",
+  "All categories": "همه دسته‌ها",
+  "All statuses": "همه وضعیت‌ها",
+  "All researchers": "همه پژوهشگران",
+  "All sections": "همه بخش‌ها",
+  "All years": "همه سال‌ها",
+  "All severities": "همه شدت‌ها",
+  "All verification": "همه موارد",
+  "Awaiting verification": "در انتظار تأیید",
+  "Verified": "تأییدشده",
+  "Not Started": "شروع‌نشده",
+  "In Progress": "در حال انجام",
+  "Submitted": "ارسال‌شده",
+  "Under Review": "در حال بررسی",
+  "Accepted": "پذیرفته‌شده",
+  "Rejected": "ردشده",
+  "Completed": "تکمیل‌شده",
+  "Critical": "بحرانی",
+  "Major": "مهم",
+  "Minor": "جزئی",
+  "Year": "سال",
+  "Verification": "اعتبارسنجی",
+  "Hide preserved duplicates": "پنهان کردن موارد تکراری",
+  "Updating…": "در حال به‌روزرسانی…",
+  "Sorted by last updated": "مرتب‌شده بر اساس آخرین تغییر",
+  "TEAM UPDATES": "تغییرات تیم",
+  "A chronological view of your team's latest research.": "آخرین فعالیت‌های پژوهشی تیم به ترتیب زمان",
+  "RECENT UPDATES": "آخرین تغییرات",
+  "No activity yet": "هنوز فعالیتی ثبت نشده",
+  "Team contributions will show up here.": "مشارکت‌های تیم اینجا نمایش داده می‌شود.",
+  "ONE MANUSCRIPT. FOUR PERSPECTIVES.": "یک مقاله، چهار دیدگاه",
+  "Better research,": "پژوهشی بهتر،",
+  "together.": "در کنار هم",
+  "A shared space for turning thoughtful peer review into a stronger scientific paper.": "فضایی برای داوری گروهی و بهبود مقاله‌های علمی",
+  "Ideas without overlap": "ایده‌های تازه",
+  "See what your collaborators are already exploring.": "ببینید همکارانتان چه موضوعاتی را بررسی می‌کنند.",
+  "Progress with purpose": "پیگیری پیشرفت",
+  "Track every suggestion from first thought to accepted change.": "هر پیشنهاد را از طرح اولیه تا پذیرش تغییر دنبال کنید.",
+  "A more considered way to revise.": "بازبینی دقیق‌تر مقاله",
+  "Your name": "نام شما",
+  "Email address": "ایمیل",
+  "Password": "رمز عبور",
+  "Only invited researchers can access shared workspace data.": "دسترسی به داده‌های مشترک ویژه پژوهشگران دعوت‌شده است.",
+  "JOIN YOUR RESEARCH TEAM": "به تیم پژوهش بپیوندید",
+  "WELCOME BACK": "خوش آمدید",
+  "Create your account": "ساخت حساب کاربری",
+  "Sign in to Papertrail": "ورود به پیپرتریل",
+  "Create a profile to contribute to the shared manuscript review.": "برای شرکت در بازبینی گروهی مقاله، حساب بسازید.",
+  "Pick up where your team left off.": "کار را از جایی که تیم متوقف شد ادامه دهید.",
+  "Create account": "ساخت حساب",
+  "Sign in": "ورود",
+  "Already have an account?": "حساب دارید؟",
+  "New to the workspace?": "تازه به این فضا آمده‌اید؟",
+  "Check your email for a confirmation link, then sign in.": "لینک تأیید را در ایمیل خود باز کنید و سپس وارد شوید.",
+  "Invalid login credentials": "ایمیل یا رمز عبور درست نیست.",
+  "Email not confirmed": "ایمیل هنوز تأیید نشده است.",
+  "Category": "دسته‌بندی",
+  "Status": "وضعیت",
+  "Manuscript section": "بخش مقاله",
+  "Proposed novelty": "نوآوری پیشنهادی",
+  "Scientific justification": "توجیه علمی",
+  "Difference from previous research": "تفاوت با پژوهش‌های پیشین",
+  "Supporting evidence": "شواهد پشتیبان",
+  "Feasibility with existing data": "امکان‌سنجی با داده‌های فعلی",
+  "Additional analyses required": "تحلیل‌های تکمیلی لازم",
+  "Relevant manuscript section": "بخش مرتبط مقاله",
+  "Description": "توضیحات",
+  "Relevant previous studies": "پژوهش‌های پیشین مرتبط",
+  "Research gap": "شکاف پژوهشی",
+  "Suggested manuscript section": "بخش پیشنهادی مقاله",
+  "Improved scientific positioning": "بهبود جایگاه علمی",
+  "Detailed explanation": "شرح کامل",
+  "Exact section / page / paragraph": "بخش، صفحه یا بند دقیق",
+  "Problem type": "نوع مشکل",
+  "Why this problem matters": "اهمیت مشکل",
+  "Suggested solution": "راه‌حل پیشنهادی",
+  "Detailed proposal": "شرح پیشنهاد",
+  "Scientific value": "ارزش علمی",
+  "Required modifications": "اصلاحات لازم",
+  "Can existing data be used?": "می‌توان از داده‌های موجود استفاده کرد؟",
+  "Expected impact on manuscript quality": "اثر مورد انتظار بر کیفیت مقاله",
+  "Authors": "نویسندگان",
+  "Journal": "مجله",
+  "Verified publication URL": "نشانی تأییدشده مقاله",
+  "Main findings": "یافته‌های اصلی",
+  "Relevance to this manuscript": "ارتباط با این مقاله",
+  "Exact section to cite in": "محل دقیق ارجاع",
+  "Specific claim or argument supported": "ادعا یا استدلال مورد پشتیبانی",
+  "Verification status": "وضعیت تأیید",
+  "Proposal title": "عنوان پیشنهاد",
+  "Topic requiring improvement": "موضوع نیازمند بهبود",
+  "Problem title": "عنوان مشکل",
+  "Improvement title": "عنوان بهبود",
+  "Full paper title": "عنوان کامل مقاله",
+  "Update status": "تغییر وضعیت",
+  "Open discussion": "مشاهده گفت‌وگو",
+  "Edit finding": "ویرایش یافته",
+  "Preserve and merge duplicate": "نگهداری و ادغام مورد تکراری",
+  "UPDATE YOUR CONTRIBUTION": "ویرایش مشارکت",
+  "CONTRIBUTE TO THE TEAM": "مشارکت در تیم",
+  "Close": "بستن",
+  "Dismiss": "بستن",
+  "Give your finding a clear, specific title": "عنوان دقیق و روشنی برای یافته بنویسید",
+  "Scientific": "علمی",
+  "Methodological": "روش‌شناختی",
+  "Statistical": "آماری",
+  "Analytical": "تحلیلی",
+  "Structural": "ساختاری",
+  "Writing": "نگارشی",
+  "Yes": "بله",
+  "No": "خیر",
+  "Partly": "تا حدی",
+  "Add details when you have them…": "جزئیات را اینجا بنویسید…",
+  "Saving…": "در حال ذخیره…",
+  "Already in reference list": "در فهرست منابع وجود دارد",
+  "Save changes": "ذخیره تغییرات",
+  "Save finding": "ذخیره یافته",
+  "Claim this item": "پذیرش مسئولیت",
+  "Release claim": "واگذاری مسئولیت",
+  "You’re working on it": "در دست شماست",
+  "Claimed by you · release": "در دست شماست · واگذاری",
+  "Claim released.": "مسئولیت این مورد واگذار شد.",
+  "Finding claimed — your team can see you are working on it.": "مسئولیت این مورد پذیرفته شد و برای تیم قابل مشاهده است.",
+  "Duplicate linked to the selected finding; original record and comments are preserved.": "مورد تکراری به یافته مقصد متصل شد و سوابق و گفت‌وگوها حفظ شدند.",
+  "This DOI is already in the manuscript reference list. Add a different new paper.": "این DOI قبلاً در فهرست منابع مقاله ثبت شده است. مقاله دیگری اضافه کنید.",
+  "Add the publisher or DOI URL before marking this reference verified.": "پیش از تأیید منبع، نشانی ناشر یا لینک DOI را وارد کنید.",
+  "Section not specified": "بخش مشخص نشده",
+  "No description added yet.": "هنوز توضیحی ثبت نشده است.",
+  "Untitled draft": "پیش‌نویس بدون عنوان",
+  "just now": "هم‌اکنون",
+  "Select finding to merge into": "انتخاب یافته مقصد برای ادغام",
+  "Add a comment…": "دیدگاه خود را بنویسید…",
+  "Posting…": "در حال ارسال…",
+  "Post comment": "ارسال دیدگاه",
+  "Original details and discussion retained": "جزئیات و گفت‌وگوی اولیه حفظ شد",
+  "Drafts can be saved before every field is complete.": "می‌توانید پیش‌نویس را پیش از تکمیل همه موارد ذخیره کنید.",
+  "YOUR FINDING": "یافته شما",
+  "Select a type": "انتخاب نوع",
+  "Select severity": "انتخاب شدت",
+  "Select an option": "یک گزینه انتخاب کنید",
+  "Similar team findings": "یافته‌های مشابه تیم",
+  "Shared with all workspace researchers": "مشترک با همه پژوهشگران تیم",
+  "Cancel": "انصراف",
+  "Back to findings": "بازگشت به یافته‌ها",
+  "Preserved duplicate": "نسخه تکراری محفوظ",
+  "Added by": "ثبت‌کننده",
+  "MANUSCRIPT SECTION": "بخش مقاله",
+  "Select matching finding…": "انتخاب یافته مشابه…",
+  "Preserve & merge": "نگهداری و ادغام",
+  "Discussion": "گفت‌وگو",
+  "Share thoughts with your collaborators": "تبادل نظر با همکاران",
+  "No comments yet. Start the conversation.": "هنوز نظری ثبت نشده. گفت‌وگو را آغاز کنید.",
+  "Be constructive and specific.": "دقیق و سازنده بنویسید.",
+  "Finding updated successfully.": "یافته به‌روزرسانی شد.",
+  "Finding added to the shared workspace.": "یافته به فضای مشترک اضافه شد."
+}));
+  const html = document.documentElement, root = document.getElementById('root');
+  const read = key => { try {return localStorage.getItem('papertrail.ui.'+key)} catch {return null} };
+  const save = (key,value) => {try {localStorage.setItem('papertrail.ui.'+key,value)} catch {}};
+  let fa = read('language') === 'fa';
+  let night = (read('theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')) === 'dark';
+  const tools = document.createElement('div');
+  tools.id = 'pt-tools';
+  tools.setAttribute('role','group');
+  const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
+  const globe = icon('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>');
+  const moon = icon('<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>');
+  const sun = icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>');
+  const lang = document.createElement('button'), theme = document.createElement('button');
+  lang.type=theme.type='button';
+  tools.append(lang,theme);
+  function mount(){
+    const header=root.querySelector('.topbar');
+    if(header){
+      if(tools.parentNode!==header) header.insertBefore(tools,header.querySelector(':scope > .topbar-actions'));
+    } else if(tools.parentNode!==document.body) document.body.append(tools);
+    tools.classList.toggle('pt-floating',!header);
+    root.querySelectorAll('.sidebar-bottom .side-action').forEach(button=>{
+      if(button.querySelector('.lucide-moon,.lucide-sun') || /^(Light|Dark) appearance$/.test(button.textContent.trim()))button.hidden=true;
+    });
+  }
+  const numbers = text => text.replace(/[0-9]/g, d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+  const originals = new WeakMap();
+  const skip = '#pt-tools,script,style,svg,textarea,input,[contenteditable=true],.avatar,.user-chip strong,.profile-header strong,.researcher-line strong,.finding-title,.finding-description,.detail-fields p,.detail-fields a,.detail-fields strong,.detail-panel h2,.comment p,.comment-meta strong,.author-line strong,.recent-copy strong,.activity-entry strong,.merge-controls option:not([value=""]),.history-entry pre,.ref-title,.ref-authors,.ref-journal,.ref-summary p,.doi-link-chip,.file-title,.file-desc,.file-meta,.latest-row h2,.latest-row p,.latest-row small,.version-pill';
+  const dateFA = new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());
+  function translate(s,el){
+    const value=s.trim();
+    if(!value) return s;
+    let result=labels.get(value);
+    if(el.matches('.welcome-row .eyebrow')) result=dateFA;
+    if(el.matches('.welcome-row h1') && value.startsWith(',')) result='، '+value.slice(1).trim();
+    if(!result && /^Open PDF \((.+)\)$/.test(value)){
+      result='باز کردن PDF ('+value.slice(10,-1)+')';
+    }
+    if(!result && /^Submissions toward each researcher’s \d+-item target$/.test(value)){
+      result='هدف هر پژوهشگر ثبت '+numbers(value.match(/\d+/)[0])+' یافته است';
+    }
+    if(!result && /^Completed work toward \d+ expected submissions$/.test(value)){
+      result='موارد تکمیل‌شده از مجموع '+numbers(value.match(/\d+/)[0])+' یافته';
+    }
+    if(!result && /^Status updated to (.+)\.$/.test(value)){
+      const st=value.slice(18,-1);
+      result='وضعیت به «'+(labels.get(st)||st)+'» تغییر یافت.';
+    }
+    if(!result && /^Show preserved duplicates \((\d+)\)$/.test(value)){
+      result='نمایش موارد تکراری ('+numbers(value.match(/\d+/)[0])+')';
+    }
+    if(!result && /^Edit history · (\d+)$/.test(value)){
+      result='تاریخچه ویرایش‌ها · '+numbers(value.match(/\d+/)[0]);
+    }
+    if(el.closest('.metric-note') && /^\d+% of submitted findings$/.test(value)) result=numbers(value.split('%')[0])+'٪ از یافته‌های ثبت‌شده';
+    if(el.closest('.team-mini') && /^\d+ researchers?$/.test(value)) result=numbers(value.split(' ')[0])+' پژوهشگر';
+    if(el.closest('.metric-card,.nav-count,.category-nav b,.researcher-line,.donut,.progress-pct,.completion-legend,.category-targets,.results-meta,.team-mini,.you-added,.settings-summary') && /^[0-9%,. /]+$/.test(value)) result=numbers(value).replaceAll('%','٪');
+    return result ? s.replace(value,result) : s;
+  }
+  // Update text in place. Keep React nodes, form values and event listeners intact.
+  function renderText(node){
+    const el=node.parentElement;
+    if(!el || el.closest(skip) || (el.tagName==='OPTION' && !el.hasAttribute('value')))return;
+    const prev=originals.get(node);
+    const original=prev && prev.display===node.data ? prev.original : node.data;
+    const display=fa?translate(original,el):original;
+    if(display!==original) originals.set(node,{original,display});else originals.delete(node);
+    if(node.data!==display)node.data=display;
+  }
+  const attrs=new WeakMap();
+  function renderAttrs(el){
+    if(el.closest('#pt-tools'))return;
+    const map=attrs.get(el)||{};
+    for(const key of ['placeholder','aria-label','title']){
+      const current=el.getAttribute(key);
+      if(!current) continue;
+      const orig=map[key]?.out===current?map[key].orig:current;
+      const out=fa?(labels.get(orig)||orig):orig;
+      if(current!==out) el.setAttribute(key,out);
+      map[key]={orig,out};
+    }
+    attrs.set(el,map);
+  }
+  function scan(node){
+    if(node.nodeType===3){renderText(node);return}
+    if(node.nodeType!==1||node.closest('#pt-tools'))return;
+    const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode())renderText(walker.currentNode);
+    renderAttrs(node);
+    node.querySelectorAll('[placeholder],[aria-label],[title]').forEach(renderAttrs);
+  }
+  const observer=new MutationObserver(changes=>{
+    observer.disconnect();
+    try{
+      mount();
+      for(const m of changes){
+        if(!root.contains(m.target))continue;
+        if(m.type==='attributes')renderAttrs(m.target);
+        else if(m.type==='characterData')renderText(m.target);
+        else m.addedNodes.forEach(n=>{if(root.contains(n))scan(n)});
+      }
+    }finally{watch()}
+  });
+  function watch(){observer.observe(root,{childList:true,subtree:true,characterData:true,attributeFilter:['placeholder','aria-label','title']})}
+  function apply(){
+    observer.disconnect();
+    html.lang=fa?'fa':'en';html.dir=fa?'rtl':'ltr';html.dataset.theme=night?'dark':'light';
+    document.title=fa?'پیپرتریل | فضای پژوهشی':'Papertrail — Research Workspace';
+    document.querySelector('meta[name=theme-color]').content=night?'#0b1425':'#f3f6fc';
+    tools.setAttribute('aria-label',fa?'زبان و ظاهر':'Language and appearance');
+    lang.lang=fa?'en':'fa';
+    lang.innerHTML=globe+(fa?'English':'فارسی');
+    lang.title=fa?'Switch to English':'تغییر زبان به فارسی';
+    theme.title=fa?(night?'حالت روشن':'حالت تاریک'):(night?'Light mode':'Dark mode');
+    theme.setAttribute('aria-label',theme.title);
+    theme.innerHTML=night?sun:moon;
+    mount();scan(root);watch();
+  }
+  lang.onclick=()=>{fa=!fa;save('language',fa?'fa':'en');apply()};
+  theme.onclick=()=>{night=!night;save('theme',night?'dark':'light');apply()};
+  apply();
+})();
+</script>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html><!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f3f6fc">
+<meta name="description" content="A shared research workspace for improving your scientific manuscript.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234453d7'/%3E%3Cpath fill='%23c1f4ff' d='M4 10l9 4v14l-9-5z'/%3E%3Cpath fill='white' d='M16 12l10-5v15l-10 6zM4 6l10-4 9 3-9 5z'/%3E%3C/svg%3E">
+<title>Papertrail — Research Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+html:root {
+ --ink:#152744;--muted:#516680;--line:#dde5f1;--surface:#fff;--canvas:#f3f6fc;
+ --blue:#3456cf;--blue-deep:#2541b4;--soft-blue:#ebefff;--faint:#637698;
+ --shadow:0 6px 24px #223a690a;--sub:#eef3fb;--accent:#3755ce;--accent-text:#3651be;
+ --lift:0 12px 26px #162c5414;color-scheme:light;
+}
+html[data-theme=dark] {
+ --ink:#eff4ff;--muted:#b3c2dc;--faint:#9bafd0;--line:#2c3c57;--surface:#162238;
+ --canvas:#0b1425;--sub:#202f49;--blue:#94afff;--blue-deep:#b9cbff;--soft-blue:#23375d;
+ --accent-text:#acbfff;--shadow:0 8px 26px #0001;--lift:0 12px 28px #0003;color-scheme:dark;
+}
+html body {margin:0;min-width:0;background:var(--canvas);color:var(--ink);font-family:'Segoe UI',Arial,sans-serif}
+html:lang(fa) body,html:lang(fa) body :is(#root,#pt-tools) *:not(svg,svg *) {
+ font-family:'Vazirmatn',Tahoma,'Segoe UI',Arial,sans-serif!important;letter-spacing:normal!important;text-transform:none!important
+}
+html:lang(fa) :is(p,h1,h2,h3,label,.side-nav button,.category-nav button,.side-action,.metric-label,.metric-note){line-height:1.75!important}
+#root :is(.app-shell,.main-area,.page-content,.auth-screen,.auth-panel,.loading-screen){background:var(--canvas);color:var(--ink)}
+#root .main-area {min-width:0;flex:1}
+#root .app-shell {display:flex;min-height:100vh}
+#root .sidebar {background:linear-gradient(164deg,#13294b 0%,#101e39 52%,#0d1830);border:0;color:#e8efff;position:sticky;top:0;overflow-y:auto;height:100dvh;min-height:0;scrollbar-width:thin;scrollbar-color:#405782 transparent;box-sizing:border-box}
+#root .sidebar .brand-lockup strong,#root .auth-story .brand-lockup strong{font-size:21px;color:white;letter-spacing:-.7px}
+#root .brand-lockup>div:not(.brand-mark)>span {display:block;color:#b8c6e4;font-size:10px;letter-spacing:.11em}
+#root .brand-mark {background:linear-gradient(140deg,#688bff,#6245dc);width:40px;height:40px;flex:0 0 40px;border-radius:13px;box-shadow:0 4px 15px #101f5555;display:grid;place-items:center}
+#root .brand-mark>svg {display:none}
+#root .brand-mark:before {content:'';display:block;width:29px;height:29px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c1f4ff' d='M4 10l9 4v14l-9-5z'/%3E%3Cpath fill='white' d='M16 12l10-5v15l-10 6zM4 6l10-4 9 3-9 5z'/%3E%3C/svg%3E")}
+#root .sidebar :is(.side-label,.category-label){font-size:11px;color:#99b2da;letter-spacing:.13em}
+#root .sidebar :is(nav,.category-nav) button,#root .sidebar .side-action {font-size:13px;font-weight:500;min-height:42px;text-align:start;border-radius:11px;color:#d4dff4;display:flex;align-items:center;gap:10px;padding-inline:12px}
+#root .sidebar :is(nav,.category-nav) button svg,#root .sidebar .side-action svg{color:#a7bff0;flex-shrink:0}
+#root .sidebar button:hover {background:#ffffff14;color:#fff}
+#root .sidebar :is(nav,.category-nav) button.active {background:linear-gradient(115deg,#315bd6,#5949da);color:#fff;box-shadow:0 5px 16px #04112835}
+#root .sidebar button.active svg{color:white}
 #root .sidebar .nav-count{margin:0;margin-inline-start:auto;color:#d9e7ff;background:#ffffff16;border-radius:6px}
 #root .sidebar .workspace-switch,#root .sidebar .team-mini{background:#ffffff09;border:1px solid #ffffff20;border-radius:14px;color:#b4c7ea;text-align:start;width:100%}
 #root .sidebar .workspace-switch{cursor:pointer}
