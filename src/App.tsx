@@ -2,7 +2,8 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState, type 
 import {
   Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, FilePlus2,
   Filter, FlaskConical, LayoutDashboard, LogOut, Menu, MessageSquare, Moon, Plus, Search,
-  ShieldCheck, Sun, Users, X, Clock3, Layers3, Sparkles, AlertTriangle, Pencil, ExternalLink,
+  ShieldCheck, SlidersHorizontal, Sun, Trash2, User, Users, X, Clock3, Layers3, Sparkles,
+  AlertTriangle, Pencil, ExternalLink,
 } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { categories, categoryFields, contributionTargets, statuses, titleField, type Category, type Comment, type Finding, type FindingHistory, type ManuscriptReference, type Researcher, type Status } from './lib/types'
@@ -11,11 +12,42 @@ import './App.css'
 
 type View = 'Overview' | 'All findings' | 'Activity'
 type FindingDraft = { category: Category; title: string; details: Record<string, string>; status: Status }
+type WorkspaceComment = Comment & { updated_at?: string }
+type WorkspaceSettings = {
+  project_name: string
+  project_subtitle: string
+  researcher_count: number
+  targets: Record<Category, number>
+}
+
+const defaultWorkspaceSettings: WorkspaceSettings = {
+  project_name: 'Manuscript project',
+  project_subtitle: 'Collaborative review',
+  researcher_count: 4,
+  targets: { ...contributionTargets },
+}
 
 const initialDraft = (category: Category = categories[0]): FindingDraft => ({ category, title: '', details: {}, status: 'Not Started' })
 const initials = (name = 'Researcher') => name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
 const categoryIcon = (category: Category) => category === categories[0] ? Sparkles : category === categories[1] ? BookOpen : category === categories[2] ? AlertTriangle : category === categories[3] ? FlaskConical : FilePlus2
 const todayLabel = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()).toUpperCase()
+
+function normalizeSettings(raw: Partial<WorkspaceSettings> | null | undefined): WorkspaceSettings {
+  const mergedTargets = { ...contributionTargets }
+  if (raw?.targets && typeof raw.targets === 'object') {
+    for (const category of categories) {
+      const value = Number((raw.targets as Record<string, unknown>)[category])
+      if (Number.isFinite(value) && value >= 0) mergedTargets[category] = Math.round(value)
+    }
+  }
+  const researcherCount = Number(raw?.researcher_count)
+  return {
+    project_name: raw?.project_name?.trim() || defaultWorkspaceSettings.project_name,
+    project_subtitle: raw?.project_subtitle?.trim() || defaultWorkspaceSettings.project_subtitle,
+    researcher_count: Number.isFinite(researcherCount) && researcherCount >= 1 ? Math.round(researcherCount) : defaultWorkspaceSettings.researcher_count,
+    targets: mergedTargets,
+  }
+}
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -25,8 +57,8 @@ function App() {
   const [researchers, setResearchers] = useState<Researcher[]>([])
   const [findings, setFindings] = useState<Finding[]>([])
   const [manuscriptReferences, setManuscriptReferences] = useState<ManuscriptReference[]>([])
+  const [settings, setSettings] = useState<WorkspaceSettings>(defaultWorkspaceSettings)
   const [loading, setLoading] = useState(false)
-  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>('connecting')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [view, setView] = useState<View>('Overview')
@@ -36,12 +68,14 @@ function App() {
   const [sectionFilter, setSectionFilter] = useState('All sections')
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
+  const [showGoals, setShowGoals] = useState(false)
   const [showMerged, setShowMerged] = useState(false)
   const [editing, setEditing] = useState<Finding | null>(null)
   const [draft, setDraft] = useState<FindingDraft>(initialDraft())
   const [saving, setSaving] = useState(false)
   const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null)
-  const [comments, setComments] = useState<Comment[]>([])
+  const [comments, setComments] = useState<WorkspaceComment[]>([])
   const [history, setHistory] = useState<FindingHistory[]>([])
   const [commentText, setCommentText] = useState('')
   const [commentLoading, setCommentLoading] = useState(false)
@@ -75,19 +109,29 @@ function App() {
     [findings, selectedDetailId],
   )
 
+  const perResearcherTarget = useMemo(
+    () => categories.reduce((sum, category) => sum + (settings.targets[category] ?? contributionTargets[category]), 0),
+    [settings.targets],
+  )
+  const totalProjectTarget = Math.max(1, perResearcherTarget * Math.max(1, settings.researcher_count))
+
   const loadWorkspace = useCallback(async () => {
     if (!supabase || !currentUserId) return
     setLoading(true)
     setError('')
-    const [peopleResult, findingsResult, referencesResult] = await Promise.all([
+    const [peopleResult, findingsResult, referencesResult, settingsResult] = await Promise.all([
       supabase.from('researchers').select('*').order('created_at'),
       supabase.from('findings').select('*').order('updated_at', { ascending: false }),
       supabase.from('manuscript_references').select('*').order('created_at', { ascending: false }),
+      supabase.from('workspace_settings').select('*').eq('id', 1).maybeSingle(),
     ])
     if (peopleResult.error || findingsResult.error || referencesResult.error) {
       setError(peopleResult.error?.message ?? findingsResult.error?.message ?? referencesResult.error?.message ?? 'Could not load workspace data.')
       setLoading(false)
       return
+    }
+    if (!settingsResult.error && settingsResult.data) {
+      setSettings(normalizeSettings(settingsResult.data as Partial<WorkspaceSettings>))
     }
     const people = (peopleResult.data ?? []) as Researcher[]
     researchersRef.current = people
@@ -110,7 +154,7 @@ function App() {
       return
     }
     const peopleById = new Map(researchersRef.current.map((person) => [person.id, person]))
-    setComments(((data ?? []) as Comment[]).map((comment) => ({ ...comment, researcher: peopleById.get(comment.author_id) })))
+    setComments(((data ?? []) as WorkspaceComment[]).map((comment) => ({ ...comment, researcher: peopleById.get(comment.author_id) })))
   }, [])
 
   useEffect(() => {
@@ -140,12 +184,11 @@ function App() {
     const channel = supabase.channel(`workspace-${currentUserId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'findings' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'manuscript_references' }, () => void loadWorkspace())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'workspace_settings' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finding_comments' }, () => {
         if (detailIdRef.current) void loadComments(detailIdRef.current)
       })
-      .subscribe((status) => {
-        setRealtimeStatus(status === 'SUBSCRIBED' ? 'live' : status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' ? 'offline' : 'connecting')
-      })
+      .subscribe()
     return () => { void supabase?.removeChannel(channel) }
   }, [currentUserId, loadWorkspace, loadComments])
 
@@ -183,7 +226,7 @@ function App() {
   }), [findings, activeFindings, showMerged, search, selectedCategory, selectedStatus, selectedResearcher, sectionFilter, yearFilter, severityFilter, verificationFilter])
 
   const completedCount = activeFindings.filter((finding) => ['Completed', 'Accepted'].includes(finding.status)).length
-  const completion = Math.min(100, Math.round((completedCount / 76) * 100))
+  const completion = Math.min(100, Math.round((completedCount / totalProjectTarget) * 100))
   const duplicateDois = useMemo(() => {
     const doiCounts = new Map<string, number>()
     activeFindings.filter((finding) => finding.category === 'New Scientific References').forEach((finding) => {
@@ -281,6 +324,62 @@ function App() {
     }
   }
 
+  const editComment = async (commentId: string, body: string) => {
+    if (!supabase || !detail || !body.trim()) return false
+    const { error: updateError } = await supabase.from('finding_comments').update({ body: body.trim() }).eq('id', commentId)
+    if (updateError) {
+      setError(updateError.message)
+      return false
+    }
+    setNotice('Comment updated.')
+    await loadComments(detail.id)
+    return true
+  }
+
+  const deleteComment = async (commentId: string) => {
+    if (!supabase || !detail) return
+    if (!window.confirm('Delete this comment?')) return
+    const { error: deleteError } = await supabase.from('finding_comments').delete().eq('id', commentId)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setNotice('Comment deleted.')
+      await loadComments(detail.id)
+    }
+  }
+
+  const saveProfile = async (displayName: string, newPassword: string) => {
+    if (!supabase || !currentUserId) return 'Session unavailable.'
+    const trimmed = displayName.trim()
+    if (!trimmed) return 'Display name cannot be empty.'
+    const { error: profileError } = await supabase.from('researchers').update({ display_name: trimmed }).eq('id', currentUserId)
+    if (profileError) return profileError.message
+    const authPayload: { data: { display_name: string }; password?: string } = { data: { display_name: trimmed } }
+    if (newPassword) authPayload.password = newPassword
+    const { error: authUpdateError } = await supabase.auth.updateUser(authPayload)
+    if (authUpdateError) return authUpdateError.message
+    setNotice(newPassword ? 'Profile and password updated.' : 'Profile updated.')
+    await loadWorkspace()
+    return ''
+  }
+
+  const saveWorkspaceSettings = async (next: WorkspaceSettings) => {
+    if (!supabase) return 'Session unavailable.'
+    const normalized = normalizeSettings(next)
+    const { error: settingsError } = await supabase
+      .from('workspace_settings')
+      .update({
+        project_name: normalized.project_name,
+        project_subtitle: normalized.project_subtitle,
+        researcher_count: normalized.researcher_count,
+        targets: normalized.targets,
+      })
+      .eq('id', 1)
+    if (settingsError) return settingsError.message
+    setSettings(normalized)
+    setNotice('Project goals updated.')
+    return ''
+  }
+
   const mergeFinding = async (source: Finding, targetId: string) => {
     const target = activeFindings.find((finding) => finding.id === targetId)
     if (!target || !supabase) return
@@ -310,7 +409,7 @@ function App() {
       mime = 'text/csv'
       filename += '.csv'
     } else {
-      content = `RESEARCH PAPER IMPROVEMENT REPORT\nGenerated ${new Date().toLocaleString()}\n\nSUMMARY\n${activeFindings.length} findings · ${completedCount} completed or accepted · ${completion}% complete\n\nFINDINGS\n${rows.map((finding, index) => `${index + 1}. [${finding.category}] ${finding.title}\n   Researcher: ${finding.researcher?.display_name ?? 'Unknown'} | Status: ${finding.status}${finding.section ? ` | Section: ${finding.section}` : ''}\n   ${Object.entries(finding.details).filter(([key, value]) => value && key !== titleField(finding.category).key).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`).join('\n   ')}\n`).join('\n')}`
+      content = `RESEARCH PAPER IMPROVEMENT REPORT\nProject: ${settings.project_name}\nGenerated ${new Date().toLocaleString()}\n\nSUMMARY\n${activeFindings.length} findings · ${completedCount} completed or accepted · ${completion}% complete (target: ${totalProjectTarget})\n\nFINDINGS\n${rows.map((finding, index) => `${index + 1}. [${finding.category}] ${finding.title}\n   Researcher: ${finding.researcher?.display_name ?? 'Unknown'} | Status: ${finding.status}${finding.section ? ` | Section: ${finding.section}` : ''}\n   ${Object.entries(finding.details).filter(([key, value]) => value && key !== titleField(finding.category).key).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`).join('\n   ')}\n`).join('\n')}`
       filename += '-report.txt'
     }
     const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }))
@@ -349,7 +448,11 @@ function App() {
     <div className={`app-shell ${darkMode ? 'dark-mode' : ''}`}>
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup"><div className="brand-mark"><FlaskConical size={20} /></div><div><strong>Papertrail</strong><span>RESEARCH WORKSPACE</span></div><button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18} /></button></div>
-        <div className="workspace-switch"><div className="workspace-icon">MP</div><div><strong>Manuscript project</strong><span>Collaborative review</span></div><ChevronDown size={16} /></div>
+        <button type="button" className="workspace-switch" onClick={() => { setShowGoals(true); setMobileNav(false) }} title="Project goals & settings">
+          <div className="workspace-icon">{initials(settings.project_name) || 'MP'}</div>
+          <div><strong>{settings.project_name}</strong><span>{settings.project_subtitle}</span></div>
+          <SlidersHorizontal size={16} />
+        </button>
         <p className="side-label">WORKSPACE</p>
         <nav className="side-nav">
           {navItems.map(({ name, icon: Icon }) => <button key={name} className={view === name ? 'active' : ''} onClick={() => { setView(name); setMobileNav(false) }}><Icon size={18} /><span>{name}</span>{name === 'All findings' && <b className="nav-count">{activeFindings.length}</b>}</button>)}
@@ -371,8 +474,15 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={19} /></button>
-          <div className="breadcrumb"><span>Manuscript project</span><span className="crumb-slash">/</span><strong>{view}</strong></div>
-          <div className="topbar-actions"><div className={`live-indicator sync-${realtimeStatus}`} title={`Realtime connection: ${realtimeStatus}`}><i />{realtimeStatus === 'live' ? 'Live sync' : realtimeStatus === 'offline' ? 'Sync offline' : 'Connecting…'}</div><button className="icon-button help-button" aria-label="Help" title="Shared research workspace"><CircleHelp size={18} /></button><div className="top-divider" /><div className="user-chip"><span className="avatar avatar-user">{initials(myProfile?.display_name)}</span><div><strong>{myProfile?.display_name ?? currentUser?.email}</strong><span>{isAdmin ? 'Administrator' : 'Researcher'}</span></div></div></div>
+          <div className="breadcrumb"><span>{settings.project_name}</span><span className="crumb-slash">/</span><strong>{view}</strong></div>
+          <div className="topbar-actions">
+            <button className="icon-button help-button" aria-label="Project goals" title="Project goals & settings" onClick={() => setShowGoals(true)}><SlidersHorizontal size={17} /></button>
+            <div className="top-divider" />
+            <button type="button" className="user-chip" onClick={() => setShowProfile(true)} title="Account & profile settings">
+              <span className="avatar avatar-user">{initials(myProfile?.display_name)}</span>
+              <div><strong>{myProfile?.display_name ?? currentUser?.email}</strong><span>{isAdmin ? 'Administrator' : 'Researcher'}</span></div>
+            </button>
+          </div>
         </header>
 
         <div className="page-content">
@@ -382,9 +492,11 @@ function App() {
           {view === 'Overview' ? (
             <Overview
               findings={activeFindings} researchers={researchers} myProfile={myProfile}
+              settings={settings} perResearcherTarget={perResearcherTarget} totalTarget={totalProjectTarget}
               completed={completedCount} completion={completion} duplicateDois={duplicateDois}
               onNew={() => openNew()} onView={() => setView('All findings')}
               onSelect={(finding) => setSelectedDetailId(finding.id)} onExport={exportData}
+              onOpenGoals={() => setShowGoals(true)}
             />
           ) : view === 'All findings' ? (
             <div className="findings-page">
@@ -413,7 +525,150 @@ function App() {
       </main>
 
       {showForm && <FindingForm draft={draft} setDraft={setDraft} editing={editing} findings={activeFindings} manuscriptReferences={manuscriptReferences} saving={saving} error={error} onClose={() => setShowForm(false)} onSave={saveFinding} />}
-      {detail && <FindingDetail finding={detail} findings={activeFindings} history={history} comments={comments} currentUser={currentUser} isAdmin={isAdmin} commentText={commentText} setCommentText={setCommentText} commentLoading={commentLoading} onClose={() => setSelectedDetailId(null)} onComment={addComment} onClaim={() => void claimFinding(detail)} onEdit={() => { setSelectedDetailId(null); openEdit(detail) }} onStatus={(status) => void updateStatus(detail, status)} onMerge={(targetId) => void mergeFinding(detail, targetId)} />}
+      {showProfile && <ProfileModal profile={myProfile} email={currentUser?.email ?? ''} isAdmin={isAdmin} onClose={() => setShowProfile(false)} onSave={saveProfile} />}
+      {showGoals && <ProjectGoalsModal settings={settings} isAdmin={isAdmin} onClose={() => setShowGoals(false)} onSave={saveWorkspaceSettings} />}
+      {detail && <FindingDetail finding={detail} findings={activeFindings} history={history} comments={comments} currentUser={currentUser} isAdmin={isAdmin} commentText={commentText} setCommentText={setCommentText} commentLoading={commentLoading} onClose={() => setSelectedDetailId(null)} onComment={addComment} onEditComment={editComment} onDeleteComment={deleteComment} onClaim={() => void claimFinding(detail)} onEdit={() => { setSelectedDetailId(null); openEdit(detail) }} onStatus={(status) => void updateStatus(detail, status)} onMerge={(targetId) => void mergeFinding(detail, targetId)} />}
+    </div>
+  )
+}
+
+function ProfileModal({ profile, email, isAdmin, onClose, onSave }: {
+  profile?: Researcher; email: string; isAdmin: boolean; onClose: () => void; onSave: (displayName: string, newPassword: string) => Promise<string>
+}) {
+  const [displayName, setDisplayName] = useState(profile?.display_name ?? '')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setFormError('')
+    if (!displayName.trim()) {
+      setFormError('Display name cannot be empty.')
+      return
+    }
+    if (newPassword && newPassword.length < 8) {
+      setFormError('Password must be at least 8 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setFormError('Passwords do not match.')
+      return
+    }
+    setSaving(true)
+    const err = await onSave(displayName, newPassword)
+    setSaving(false)
+    if (err) setFormError(err)
+    else onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="form-modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">ACCOUNT SETTINGS</div>
+            <h2 id="profile-title">Your profile</h2>
+            <p>Update your personal display name or account password.</p>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="finding-form">
+          <div className="profile-header">
+            <span className="avatar avatar-user">{initials(displayName || profile?.display_name)}</span>
+            <div>
+              <strong>{displayName || profile?.display_name || email}</strong>
+              <small>{isAdmin ? 'Administrator' : 'Researcher'}</small>
+            </div>
+          </div>
+          <label className="form-label">Email address<input type="email" value={email} disabled /></label>
+          <label className="form-label">Display name<input type="text" required value={displayName} placeholder="Your full name" onChange={(event) => setDisplayName(event.target.value)} /></label>
+          <div className="form-divider"><span>CHANGE PASSWORD (OPTIONAL)</span></div>
+          <label className="form-label">New password<input type="password" value={newPassword} minLength={8} placeholder="Leave blank to keep current password" autoComplete="new-password" onChange={(event) => setNewPassword(event.target.value)} /></label>
+          <label className="form-label">Confirm new password<input type="password" value={confirmPassword} minLength={8} placeholder="Repeat new password" autoComplete="new-password" onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+          {formError && <div className="auth-error"><AlertTriangle size={15} />{formError}</div>}
+          <div className="form-footer">
+            <span><User size={15} /> Visible to all workspace members</span>
+            <div>
+              <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function ProjectGoalsModal({ settings, isAdmin, onClose, onSave }: {
+  settings: WorkspaceSettings; isAdmin: boolean; onClose: () => void; onSave: (next: WorkspaceSettings) => Promise<string>
+}) {
+  const [draft, setDraft] = useState<WorkspaceSettings>(settings)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  const perPerson = categories.reduce((sum, category) => sum + Math.max(0, Number(draft.targets[category]) || 0), 0)
+  const total = perPerson * Math.max(1, Number(draft.researcher_count) || 1)
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!isAdmin) return
+    setFormError('')
+    setSaving(true)
+    const err = await onSave(draft)
+    setSaving(false)
+    if (err) setFormError(err)
+    else onClose()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="form-modal goals-modal" role="dialog" aria-modal="true" aria-labelledby="goals-title">
+        <div className="modal-header">
+          <div>
+            <div className="eyebrow">PROJECT GOALS</div>
+            <h2 id="goals-title">Workspace goals & targets</h2>
+            <p>Configure team size and submission targets for each category.</p>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="finding-form">
+          <label className="form-label">Project name<input type="text" required disabled={!isAdmin} value={draft.project_name} onChange={(event) => setDraft({ ...draft, project_name: event.target.value })} /></label>
+          <label className="form-label">Project subtitle<input type="text" disabled={!isAdmin} value={draft.project_subtitle} onChange={(event) => setDraft({ ...draft, project_subtitle: event.target.value })} /></label>
+          <label className="form-label">Number of researchers<input type="number" min={1} max={50} required disabled={!isAdmin} value={draft.researcher_count} onChange={(event) => setDraft({ ...draft, researcher_count: Math.max(1, Number(event.target.value) || 1) })} /></label>
+          <div className="form-divider"><span>PER-RESEARCHER CATEGORY TARGETS</span></div>
+          {categories.map((category) => (
+            <label className="form-label" key={category}>
+              {category}
+              <input
+                type="number"
+                min={0}
+                max={200}
+                disabled={!isAdmin}
+                value={draft.targets[category]}
+                onChange={(event) => setDraft({
+                  ...draft,
+                  targets: { ...draft.targets, [category]: Math.max(0, Number(event.target.value) || 0) },
+                })}
+              />
+            </label>
+          ))}
+          <div className="settings-summary">
+            <div><span>Target per researcher</span><strong>{perPerson}</strong></div>
+            <div><span>Total project target</span><strong>{total}</strong></div>
+          </div>
+          {!isAdmin && <div className="reference-note"><ShieldCheck size={16} /><span>Only workspace administrators can modify project goals.</span></div>}
+          {formError && <div className="auth-error"><AlertTriangle size={15} />{formError}</div>}
+          <div className="form-footer">
+            <span><ShieldCheck size={15} /> Applies to all dashboard progress charts</span>
+            <div>
+              <button type="button" className="secondary-button" onClick={onClose}>Close</button>
+              {isAdmin && <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save goals'}</button>}
+            </div>
+          </div>
+        </form>
+      </section>
     </div>
   )
 }
@@ -426,15 +681,16 @@ function AuthScreen({ signUp, setSignUp, onSubmit, error }: { signUp: boolean; s
   return <div className="auth-screen"><section className="auth-story"><div className="brand-lockup"><div className="brand-mark"><FlaskConical size={20} /></div><div><strong>Papertrail</strong><span>RESEARCH WORKSPACE</span></div></div><div className="story-content"><div className="eyebrow">ONE MANUSCRIPT. FOUR PERSPECTIVES.</div><h1>Better research,<br />together.</h1><p>A shared space for turning thoughtful peer review into a stronger scientific paper.</p><div className="story-points"><div><span className="story-icon"><Sparkles size={17} /></span><div><strong>Ideas without overlap</strong><small>See what your collaborators are already exploring.</small></div></div><div><span className="story-icon"><Activity size={17} /></span><div><strong>Progress with purpose</strong><small>Track every suggestion from first thought to accepted change.</small></div></div></div></div><div className="story-footer">A more considered way to revise.</div></section><section className="auth-panel"><div className="auth-card"><div className="eyebrow">{signUp ? 'JOIN YOUR RESEARCH TEAM' : 'WELCOME BACK'}</div><h2>{signUp ? 'Create your account' : 'Sign in to Papertrail'}</h2><p>{signUp ? 'Create a profile to contribute to the shared manuscript review.' : 'Pick up where your team left off.'}</p><form onSubmit={onSubmit}>{signUp && <label>Your name<input name="name" type="text" placeholder="e.g. Alex Morgan" autoComplete="name" required /></label>}<label>Email address<input name="email" type="email" placeholder="you@university.edu" autoComplete="email" required /></label><label>Password<input name="password" type="password" placeholder="At least 8 characters" minLength={8} autoComplete={signUp ? 'new-password' : 'current-password'} required /></label>{error && <div className="auth-error"><AlertTriangle size={15} />{error}</div>}<button className="primary-button auth-submit" type="submit">{signUp ? 'Create account' : 'Sign in'}<ArrowRight size={16} /></button></form><div className="auth-toggle">{signUp ? 'Already have an account?' : 'New to the workspace?'} <button onClick={() => setSignUp(!signUp)}>{signUp ? 'Sign in' : 'Create your account'}</button></div><div className="auth-security"><ShieldCheck size={15} />Only invited researchers can access shared workspace data.</div></div></section></div>
 }
 
-function Overview({ findings, researchers, myProfile, completed, completion, duplicateDois, onNew, onView, onSelect, onExport }: {
-  findings: Finding[]; researchers: Researcher[]; myProfile?: Researcher; completed: number; completion: number; duplicateDois: number
-  onNew: () => void; onView: () => void; onSelect: (finding: Finding) => void; onExport: (format: 'csv' | 'json' | 'report') => void
+function Overview({ findings, researchers, myProfile, settings, perResearcherTarget, totalTarget, completed, completion, duplicateDois, onNew, onView, onSelect, onExport, onOpenGoals }: {
+  findings: Finding[]; researchers: Researcher[]; myProfile?: Researcher; settings: WorkspaceSettings; perResearcherTarget: number; totalTarget: number; completed: number; completion: number; duplicateDois: number
+  onNew: () => void; onView: () => void; onSelect: (finding: Finding) => void; onExport: (format: 'csv' | 'json' | 'report') => void; onOpenGoals: () => void
 }) {
   const pending = findings.filter((finding) => !['Completed', 'Accepted', 'Rejected'].includes(finding.status)).length
   const myCount = findings.filter((finding) => finding.author_id === myProfile?.id).length
+  const safePerTarget = Math.max(1, perResearcherTarget)
   const progress = (researcher: Researcher) => {
     const count = findings.filter((finding) => finding.author_id === researcher.id).length
-    return { count, target: 19, pct: Math.min(100, Math.round(count / 19 * 100)) }
+    return { count, target: perResearcherTarget, pct: Math.min(100, Math.round((count / safePerTarget) * 100)) }
   }
   const recent = findings.slice(0, 5)
   return <div className="overview-page">
@@ -447,14 +703,15 @@ function Overview({ findings, researchers, myProfile, completed, completion, dup
       <MetricCard icon={Users} label="Your contributions" value={myCount} note="Findings submitted by you" tone="purple" />
     </div>
     <div className="dashboard-grid">
-      <section className="panel progress-panel"><div className="panel-heading"><div><h3>Team contribution</h3><p>Submissions toward each researcher’s 19-item target</p></div><button className="subtle-icon" title="Five categories: 2 novelty, 2 literature, 5 problems, 5 opportunities, 5 references"><CircleHelp size={17} /></button></div><div className="progress-list">{researchers.map((researcher, index) => {
+      <section className="panel progress-panel"><div className="panel-heading"><div><h3>Team contribution</h3><p>Submissions toward each researcher’s {perResearcherTarget}-item target</p></div><button className="subtle-icon" onClick={onOpenGoals} title="Configure project goals"><CircleHelp size={17} /></button></div><div className="progress-list">{researchers.map((researcher, index) => {
         const stats = progress(researcher)
-        return <div className="researcher-progress" key={researcher.id}><span className={`avatar avatar-${index}`}>{initials(researcher.display_name)}</span><div className="researcher-info"><div className="researcher-line"><strong>{researcher.display_name}</strong><span>{stats.count} <i>/ 19</i></span></div><div className="progress-track"><span style={{ width: `${stats.pct}%` }} /></div></div><b className="progress-pct">{stats.pct}%</b></div>
+        return <div className="researcher-progress" key={researcher.id}><span className={`avatar avatar-${index}`}>{initials(researcher.display_name)}</span><div className="researcher-info"><div className="researcher-line"><strong>{researcher.display_name}</strong><span>{stats.count} <i>/ {stats.target}</i></span></div><div className="progress-track"><span style={{ width: `${stats.pct}%` }} /></div></div><b className="progress-pct">{stats.pct}%</b></div>
       })}{!researchers.length && <div className="soft-empty">Your collaborators will appear here once they join.</div>}</div><div className="category-targets">{categories.map((category) => {
         const Icon = categoryIcon(category)
-        return <div key={category}><span><Icon size={14} />{category}</span><strong>{findings.filter((finding) => finding.category === category).length}<i> / {contributionTargets[category] * 4}</i></strong></div>
+        const catTarget = (settings.targets[category] ?? contributionTargets[category]) * settings.researcher_count
+        return <div key={category}><span><Icon size={14} />{category}</span><strong>{findings.filter((finding) => finding.category === category).length}<i> / {catTarget}</i></strong></div>
       })}</div></section>
-      <section className="panel completion-panel"><div className="panel-heading"><div><h3>Project completion</h3><p>Completed work toward 76 expected submissions</p></div><span className="completion-label"><i /> LIVE</span></div><div className="donut-wrap"><div className="donut" style={{ background: `conic-gradient(#4c80e6 ${completion * 3.6}deg, #edf1f8 ${completion * 3.6}deg)` }}><div><strong>{completion}%</strong><span>complete</span></div></div></div><div className="completion-legend"><span><i className="legend-blue" /> Completed / accepted <b>{completed}</b></span><span><i className="legend-gray" /> Expected tasks remaining <b>{Math.max(0, 76 - completed)}</b></span></div><div className="duplicate-alert"><span className="alert-count">{duplicateDois}</span><div><strong>{duplicateDois ? 'Potential DOI duplicates' : 'No duplicate DOIs found'}</strong><small>{duplicateDois ? 'Review matching references before merging.' : 'Reference list is looking clear.'}</small></div><AlertTriangle size={17} /></div></section>
+      <section className="panel completion-panel"><div className="panel-heading"><div><h3>Project completion</h3><p>Completed work toward {totalTarget} expected submissions</p></div><button className="link-button" onClick={onOpenGoals}>Edit goals</button></div><div className="donut-wrap"><div className="donut" style={{ background: `conic-gradient(#4c80e6 ${completion * 3.6}deg, #edf1f8 ${completion * 3.6}deg)` }}><div><strong>{completion}%</strong><span>complete</span></div></div></div><div className="completion-legend"><span><i className="legend-blue" /> Completed / accepted <b>{completed}</b></span><span><i className="legend-gray" /> Expected tasks remaining <b>{Math.max(0, totalTarget - completed)}</b></span></div><div className="duplicate-alert"><span className="alert-count">{duplicateDois}</span><div><strong>{duplicateDois ? 'Potential DOI duplicates' : 'No duplicate DOIs found'}</strong><small>{duplicateDois ? 'Review matching references before merging.' : 'Reference list is looking clear.'}</small></div><AlertTriangle size={17} /></div></section>
     </div>
     <div className="lower-grid"><section className="panel recent-panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>The latest updates from your team</p></div><button className="link-button" onClick={onView}>View all <ArrowRight size={15} /></button></div><div className="recent-list">{recent.map((finding) => <button className="recent-item" key={finding.id} onClick={() => onSelect(finding)}><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span><span className="recent-copy"><strong>{finding.title || 'Untitled draft'}</strong><small><b>{finding.researcher?.display_name ?? 'Researcher'}</b> · {finding.category}</small></span><span className={`status-pill status-${finding.status.toLowerCase().replaceAll(' ', '-')}`}>{finding.status}</span><span className="recent-time">{timeAgo(finding.updated_at)}</span></button>)}
         {!recent.length && <div className="recent-empty"><span className="empty-icon"><Sparkles size={20} /></span><div><strong>Start your shared review</strong><p>Add the first finding to make it visible to your team.</p><button className="text-button" onClick={onNew}>Add your first finding <ArrowRight size={14} /></button></div></div>}
@@ -515,13 +772,70 @@ function FindingForm({ draft, setDraft, editing, findings, manuscriptReferences,
   </form></section></div>
 }
 
-function FindingDetail({ finding, findings, history, comments, currentUser, isAdmin, commentText, setCommentText, commentLoading, onClose, onComment, onClaim, onEdit, onStatus, onMerge }: {
-  finding: Finding; findings: Finding[]; history: FindingHistory[]; comments: Comment[]; currentUser?: { id: string }; isAdmin: boolean; commentText: string; setCommentText: (value: string) => void; commentLoading: boolean; onClose: () => void; onComment: (event: FormEvent) => void; onClaim: () => void; onEdit: () => void; onStatus: (status: Status) => void; onMerge: (targetId: string) => void
+function FindingDetail({ finding, findings, history, comments, currentUser, isAdmin, commentText, setCommentText, commentLoading, onClose, onComment, onEditComment, onDeleteComment, onClaim, onEdit, onStatus, onMerge }: {
+  finding: Finding; findings: Finding[]; history: FindingHistory[]; comments: WorkspaceComment[]; currentUser?: { id: string }; isAdmin: boolean; commentText: string; setCommentText: (value: string) => void; commentLoading: boolean; onClose: () => void; onComment: (event: FormEvent) => void; onEditComment: (commentId: string, body: string) => Promise<boolean>; onDeleteComment: (commentId: string) => Promise<void>; onClaim: () => void; onEdit: () => void; onStatus: (status: Status) => void; onMerge: (targetId: string) => void
 }) {
   const canEdit = finding.author_id === currentUser?.id || finding.claimed_by === currentUser?.id || isAdmin
   const [mergeTarget, setMergeTarget] = useState('')
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentBody, setEditingCommentBody] = useState('')
+  const [savingCommentEdit, setSavingCommentEdit] = useState(false)
   const mergeOptions = findings.filter((item) => item.id !== finding.id)
-  return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><aside className="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title"><div className="detail-top"><button className="back-button" onClick={onClose}>← <span>Back to findings</span></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button></div><div className="detail-scroll"><div className="detail-category"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span>{finding.category}{finding.merged_into && <span className="status-pill status-rejected">Preserved duplicate</span>}</div><h2 id="detail-title">{finding.title || 'Untitled draft'}</h2><div className="detail-byline"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>Added by <strong>{finding.researcher?.display_name ?? 'Researcher'}</strong></span><span>·</span><span>{timeAgo(finding.created_at)}</span></div><div className="detail-controls"><label>Status<select value={finding.status} disabled={!canEdit || Boolean(finding.merged_into)} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label><button className={`claim-chip ${finding.claimed_by ? 'claimed' : ''}`} disabled={Boolean(finding.merged_into) || Boolean(finding.claimed_by && finding.claimed_by !== currentUser?.id)} onClick={onClaim}><span className="claim-dot" />{finding.claimant ? finding.claimed_by === currentUser?.id ? 'Claimed by you · release' : `Claimed by ${finding.claimant.display_name}` : 'Claim this item'}</button></div>{finding.section && <div className="detail-section"><span>MANUSCRIPT SECTION</span><strong>{finding.section}</strong></div>}<div className="detail-fields">{Object.entries(finding.details).filter(([, value]) => value).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span>{key === 'url' && value.startsWith('http') ? <a href={value} target="_blank" rel="noreferrer">{value} <ExternalLink size={13} /></a> : <p>{value}</p>}</div>)}</div><div className="detail-actions">{canEdit && !finding.merged_into && <button className="secondary-button" onClick={onEdit}><Pencil size={15} /> Edit finding</button>}{isAdmin && !finding.merged_into && mergeOptions.length > 0 && <div className="merge-controls"><select aria-label="Select finding to merge into" value={mergeTarget} onChange={(event) => setMergeTarget(event.target.value)}><option value="">Select matching finding…</option>{mergeOptions.map((item) => <option value={item.id} key={item.id}>{item.title.slice(0, 80)}</option>)}</select><button className="secondary-button danger-button" disabled={!mergeTarget} onClick={() => onMerge(mergeTarget)}><Layers3 size={15} /> Preserve & merge</button></div>}</div>{history.length > 0 && <details className="edit-history"><summary>Edit history · {history.length}</summary>{history.map((item) => <div className="history-entry" key={item.id}><strong>{item.editor?.display_name ?? 'Researcher'} updated this finding</strong><span>{new Date(item.created_at).toLocaleString()}</span>{changedFields(item.before, item.after).length > 0 && <small>Changed: {changedFields(item.before, item.after).join(', ')}</small>}</div>)}</details>}<div className="discussion"><div className="discussion-heading"><div><h3>Discussion</h3><p>Share thoughts with your collaborators</p></div><span>{comments.length}</span></div><div className="comment-list">{comments.map((comment) => <div className="comment" key={comment.id}><span className="avatar avatar-small">{initials(comment.researcher?.display_name)}</span><div><div className="comment-meta"><strong>{comment.researcher?.display_name ?? 'Researcher'}</strong><span>{timeAgo(comment.created_at)}</span></div><p>{comment.body}</p></div></div>)}{!comments.length && <p className="no-comments">No comments yet. Start the conversation.</p>}</div><form className="comment-form" onSubmit={onComment}><textarea value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Add a comment…" rows={3} /><div><span>Be constructive and specific.</span><button className="primary-button" disabled={commentLoading || !commentText.trim()}>{commentLoading ? 'Posting…' : 'Post comment'}<ArrowRight size={14} /></button></div></form></div><div className="detail-timestamps"><span>Created {new Date(finding.created_at).toLocaleString()}</span><span>Last updated {new Date(finding.updated_at).toLocaleString()}</span></div></div></aside></div>
+
+  const handleSaveCommentEdit = async (commentId: string) => {
+    if (!editingCommentBody.trim()) return
+    setSavingCommentEdit(true)
+    const ok = await onEditComment(commentId, editingCommentBody)
+    setSavingCommentEdit(false)
+    if (ok) {
+      setEditingCommentId(null)
+      setEditingCommentBody('')
+    }
+  }
+
+  return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><aside className="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title"><div className="detail-top"><button className="back-button" onClick={onClose}>← <span>Back to findings</span></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button></div><div className="detail-scroll"><div className="detail-category"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span>{finding.category}{finding.merged_into && <span className="status-pill status-rejected">Preserved duplicate</span>}</div><h2 id="detail-title">{finding.title || 'Untitled draft'}</h2><div className="detail-byline"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>Added by <strong>{finding.researcher?.display_name ?? 'Researcher'}</strong></span><span>·</span><span>{timeAgo(finding.created_at)}</span></div><div className="detail-controls"><label>Status<select value={finding.status} disabled={!canEdit || Boolean(finding.merged_into)} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label><button className={`claim-chip ${finding.claimed_by ? 'claimed' : ''}`} disabled={Boolean(finding.merged_into) || Boolean(finding.claimed_by && finding.claimed_by !== currentUser?.id)} onClick={onClaim}><span className="claim-dot" />{finding.claimant ? finding.claimed_by === currentUser?.id ? 'Claimed by you · release' : `Claimed by ${finding.claimant.display_name}` : 'Claim this item'}</button></div>{finding.section && <div className="detail-section"><span>MANUSCRIPT SECTION</span><strong>{finding.section}</strong></div>}<div className="detail-fields">{Object.entries(finding.details).filter(([, value]) => value).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span>{key === 'url' && value.startsWith('http') ? <a href={value} target="_blank" rel="noreferrer">{value} <ExternalLink size={13} /></a> : <p>{value}</p>}</div>)}</div><div className="detail-actions">{canEdit && !finding.merged_into && <button className="secondary-button" onClick={onEdit}><Pencil size={15} /> Edit finding</button>}{isAdmin && !finding.merged_into && mergeOptions.length > 0 && <div className="merge-controls"><select aria-label="Select finding to merge into" value={mergeTarget} onChange={(event) => setMergeTarget(event.target.value)}><option value="">Select matching finding…</option>{mergeOptions.map((item) => <option value={item.id} key={item.id}>{item.title.slice(0, 80)}</option>)}</select><button className="secondary-button danger-button" disabled={!mergeTarget} onClick={() => onMerge(mergeTarget)}><Layers3 size={15} /> Preserve & merge</button></div>}</div>{history.length > 0 && <details className="edit-history"><summary>Edit history · {history.length}</summary>{history.map((item) => <div className="history-entry" key={item.id}><strong>{item.editor?.display_name ?? 'Researcher'} updated this finding</strong><span>{new Date(item.created_at).toLocaleString()}</span>{changedFields(item.before, item.after).length > 0 && <small>Changed: {changedFields(item.before, item.after).join(', ')}</small>}</div>)}</details>}<div className="discussion"><div className="discussion-heading"><div><h3>Discussion</h3><p>Share thoughts with your collaborators</p></div><span>{comments.length}</span></div><div className="comment-list">{comments.map((comment) => {
+    const isOwnComment = comment.author_id === currentUser?.id
+    const canDeleteComment = isOwnComment || isAdmin
+    const isEditingThis = editingCommentId === comment.id
+    const wasEdited = Boolean(comment.updated_at && comment.updated_at !== comment.created_at)
+    return (
+      <div className="comment" key={comment.id}>
+        <span className="avatar avatar-small">{initials(comment.researcher?.display_name)}</span>
+        <div>
+          <div className="comment-meta">
+            <strong>{comment.researcher?.display_name ?? 'Researcher'}</strong>
+            <span>{timeAgo(comment.created_at)}</span>
+            {wasEdited && <span className="comment-edited">Edited</span>}
+            {!isEditingThis && (isOwnComment || canDeleteComment) && (
+              <div className="comment-actions">
+                {isOwnComment && (
+                  <button type="button" className="subtle-icon" title="Edit comment" aria-label="Edit comment" onClick={() => { setEditingCommentId(comment.id); setEditingCommentBody(comment.body) }}>
+                    <Pencil size={13} />
+                  </button>
+                )}
+                {canDeleteComment && (
+                  <button type="button" className="subtle-icon danger-icon" title="Delete comment" aria-label="Delete comment" onClick={() => void onDeleteComment(comment.id)}>
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {isEditingThis ? (
+            <div className="comment-edit-box">
+              <textarea rows={3} value={editingCommentBody} onChange={(event) => setEditingCommentBody(event.target.value)} />
+              <div className="comment-edit-actions">
+                <button type="button" className="secondary-button" onClick={() => { setEditingCommentId(null); setEditingCommentBody('') }}>Cancel</button>
+                <button type="button" className="primary-button" disabled={savingCommentEdit || !editingCommentBody.trim()} onClick={() => void handleSaveCommentEdit(comment.id)}>{savingCommentEdit ? 'Saving…' : 'Save changes'}</button>
+              </div>
+            </div>
+          ) : (
+            <p>{comment.body}</p>
+          )}
+        </div>
+      </div>
+    )
+  })}{!comments.length && <p className="no-comments">No comments yet. Start the conversation.</p>}</div><form className="comment-form" onSubmit={onComment}><textarea value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Add a comment…" rows={3} /><div><span>Be constructive and specific.</span><button className="primary-button" disabled={commentLoading || !commentText.trim()}>{commentLoading ? 'Posting…' : 'Post comment'}<ArrowRight size={14} /></button></div></form></div><div className="detail-timestamps"><span>Created {new Date(finding.created_at).toLocaleString()}</span><span>Last updated {new Date(finding.updated_at).toLocaleString()}</span></div></div></aside></div>
 }
 
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>) {
