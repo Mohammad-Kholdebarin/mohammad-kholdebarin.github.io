@@ -40,7 +40,7 @@ function App() {
   const [editing, setEditing] = useState<Finding | null>(null)
   const [draft, setDraft] = useState<FindingDraft>(initialDraft())
   const [saving, setSaving] = useState(false)
-  const [detail, setDetail] = useState<Finding | null>(null)
+  const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null)
   const [comments, setComments] = useState<Comment[]>([])
   const [history, setHistory] = useState<FindingHistory[]>([])
   const [commentText, setCommentText] = useState('')
@@ -51,7 +51,8 @@ function App() {
   const [severityFilter, setSeverityFilter] = useState('All severities')
   const [verificationFilter, setVerificationFilter] = useState('All verification')
   const searchInput = useRef<HTMLInputElement>(null)
-  const detailId = useRef<string | null>(null)
+  const detailIdRef = useRef<string | null>(null)
+  const researchersRef = useRef<Researcher[]>([])
 
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -66,11 +67,16 @@ function App() {
   }, [])
 
   const currentUser = session?.user
-  const myProfile = researchers.find((person) => person.id === currentUser?.id)
+  const currentUserId = currentUser?.id
+  const myProfile = researchers.find((person) => person.id === currentUserId)
   const isAdmin = myProfile?.role === 'admin'
+  const detail = useMemo(
+    () => (selectedDetailId ? findings.find((item) => item.id === selectedDetailId) ?? null : null),
+    [findings, selectedDetailId],
+  )
 
   const loadWorkspace = useCallback(async () => {
-    if (!supabase || !currentUser) return
+    if (!supabase || !currentUserId) return
     setLoading(true)
     setError('')
     const [peopleResult, findingsResult, referencesResult] = await Promise.all([
@@ -84,6 +90,7 @@ function App() {
       return
     }
     const people = (peopleResult.data ?? []) as Researcher[]
+    researchersRef.current = people
     setManuscriptReferences((referencesResult.data ?? []) as ManuscriptReference[])
     const peopleById = new Map(people.map((person) => [person.id, person]))
     setResearchers(people)
@@ -93,7 +100,7 @@ function App() {
       claimant: finding.claimed_by ? peopleById.get(finding.claimed_by) ?? null : null,
     })))
     setLoading(false)
-  }, [currentUser])
+  }, [currentUserId])
 
   const loadComments = useCallback(async (findingId: string) => {
     if (!supabase) return
@@ -102,13 +109,13 @@ function App() {
       setError(commentError.message)
       return
     }
-    const peopleById = new Map(researchers.map((person) => [person.id, person]))
+    const peopleById = new Map(researchersRef.current.map((person) => [person.id, person]))
     setComments(((data ?? []) as Comment[]).map((comment) => ({ ...comment, researcher: peopleById.get(comment.author_id) })))
-  }, [researchers])
+  }, [])
 
   useEffect(() => {
-    detailId.current = detail?.id ?? null
-  }, [detail])
+    detailIdRef.current = selectedDetailId
+  }, [selectedDetailId])
 
   useEffect(() => {
     if (!supabase) {
@@ -128,36 +135,38 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!supabase || !currentUser) return
+    if (!supabase || !currentUserId) return
     void loadWorkspace()
-    const channel = supabase.channel(`workspace-${currentUser.id}`)
+    const channel = supabase.channel(`workspace-${currentUserId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'findings' }, () => void loadWorkspace())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'manuscript_references' }, () => void loadWorkspace())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finding_comments' }, () => {
-        if (detailId.current) void loadComments(detailId.current)
+        if (detailIdRef.current) void loadComments(detailIdRef.current)
       })
       .subscribe((status) => {
         setRealtimeStatus(status === 'SUBSCRIBED' ? 'live' : status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' ? 'offline' : 'connecting')
       })
     return () => { void supabase?.removeChannel(channel) }
-  }, [currentUser, loadWorkspace, loadComments])
+  }, [currentUserId, loadWorkspace, loadComments])
 
   useEffect(() => {
-    if (detail) void loadComments(detail.id)
-  }, [detail, loadComments])
+    if (selectedDetailId) void loadComments(selectedDetailId)
+    else setComments([])
+  }, [selectedDetailId, loadComments])
 
   useEffect(() => {
-    if (!supabase || !detail) {
+    if (!supabase || !selectedDetailId) {
       setHistory([])
       return
     }
-    supabase.from('finding_history').select('*').eq('finding_id', detail.id).order('created_at', { ascending: false }).then(({ data, error: historyError }) => {
+    supabase.from('finding_history').select('*').eq('finding_id', selectedDetailId).order('created_at', { ascending: false }).then(({ data, error: historyError }) => {
       if (historyError) setError(historyError.message)
       else {
         const peopleById = new Map(researchers.map((person) => [person.id, person]))
         setHistory(((data ?? []) as FindingHistory[]).map((item) => ({ ...item, editor: peopleById.get(item.editor_id) })))
       }
     })
-  }, [detail, researchers])
+  }, [selectedDetailId, detail?.updated_at, researchers])
 
   const activeFindings = useMemo(() => findings.filter((finding) => !finding.merged_into), [findings])
   const filteredFindings = useMemo(() => (showMerged ? findings : activeFindings).filter((finding) => {
@@ -178,7 +187,7 @@ function App() {
   const duplicateDois = useMemo(() => {
     const doiCounts = new Map<string, number>()
     activeFindings.filter((finding) => finding.category === 'New Scientific References').forEach((finding) => {
-      const doi = finding.details.doi?.trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, '')
+      const doi = normalizeDoi(finding.details.doi)
       if (doi) doiCounts.set(doi, (doiCounts.get(doi) ?? 0) + 1)
     })
     const existingDois = new Set(manuscriptReferences.map((reference) => normalizeDoi(reference.doi)).filter(Boolean))
@@ -201,7 +210,7 @@ function App() {
   }
   const saveFinding = async (event: FormEvent) => {
     event.preventDefault()
-    if (!supabase || !currentUser) return
+    if (!supabase || !currentUserId) return
     setError('')
     if (draft.category === 'New Scientific References') {
       const doi = normalizeDoi(draft.details.doi)
@@ -227,7 +236,7 @@ function App() {
     }
     const result = editing
       ? await supabase.from('findings').update(payload).eq('id', editing.id).select().single()
-      : await supabase.from('findings').insert({ ...payload, author_id: currentUser.id }).select().single()
+      : await supabase.from('findings').insert({ ...payload, author_id: currentUserId }).select().single()
     if (result.error) {
       setError(result.error.message)
       setSaving(false)
@@ -254,16 +263,16 @@ function App() {
     const { error: claimError } = await supabase.rpc('claim_finding', { finding_id: finding.id })
     if (claimError) setError(claimError.message)
     else {
-      setNotice(finding.claimed_by === currentUser?.id ? 'Claim released.' : 'Finding claimed — your team can see you are working on it.')
+      setNotice(finding.claimed_by === currentUserId ? 'Claim released.' : 'Finding claimed — your team can see you are working on it.')
       await loadWorkspace()
     }
   }
 
   const addComment = async (event: FormEvent) => {
     event.preventDefault()
-    if (!supabase || !currentUser || !detail || !commentText.trim()) return
+    if (!supabase || !currentUserId || !detail || !commentText.trim()) return
     setCommentLoading(true)
-    const { error: addError } = await supabase.from('finding_comments').insert({ finding_id: detail.id, author_id: currentUser.id, body: commentText.trim() })
+    const { error: addError } = await supabase.from('finding_comments').insert({ finding_id: detail.id, author_id: currentUserId, body: commentText.trim() })
     setCommentLoading(false)
     if (addError) setError(addError.message)
     else {
@@ -281,7 +290,7 @@ function App() {
     else {
       setNotice('Duplicate linked to the selected finding; original record and comments are preserved.')
       await loadWorkspace()
-      setDetail(null)
+      setSelectedDetailId(null)
     }
   }
 
@@ -375,7 +384,7 @@ function App() {
               findings={activeFindings} researchers={researchers} myProfile={myProfile}
               completed={completedCount} completion={completion} duplicateDois={duplicateDois}
               onNew={() => openNew()} onView={() => setView('All findings')}
-              onSelect={(finding) => setDetail(finding)} onExport={exportData}
+              onSelect={(finding) => setSelectedDetailId(finding.id)} onExport={exportData}
             />
           ) : view === 'All findings' ? (
             <div className="findings-page">
@@ -393,18 +402,18 @@ function App() {
                 </div></details>
               </div>
               <div className="results-meta"><span><strong>{filteredFindings.length}</strong> {filteredFindings.length === 1 ? 'finding' : 'findings'}{search ? ` matching “${search}”` : ''}</span><div className="meta-right"><button className="text-button" onClick={() => setShowMerged((value) => !value)}>{showMerged ? 'Hide preserved duplicates' : `Show preserved duplicates (${findings.filter((item) => item.merged_into).length})`}</button><span>{loading ? 'Updating…' : 'Sorted by last updated'}</span><button className="text-button" onClick={() => exportData('csv')}><ArrowDownToLine size={15} /> Export CSV</button></div></div>
-              <div className="findings-list">{filteredFindings.map((finding) => <FindingCard key={finding.id} finding={finding} mergedTargetTitle={findings.find((item) => item.id === finding.merged_into)?.title} currentUserId={currentUser?.id ?? ''} onOpen={() => setDetail(finding)} onEdit={() => openEdit(finding)} onClaim={() => void claimFinding(finding)} onStatus={(status) => void updateStatus(finding, status)} isAdmin={isAdmin} />)}
+              <div className="findings-list">{filteredFindings.map((finding) => <FindingCard key={finding.id} finding={finding} mergedTargetTitle={findings.find((item) => item.id === finding.merged_into)?.title} currentUserId={currentUserId ?? ''} onOpen={() => setSelectedDetailId(finding.id)} onEdit={() => openEdit(finding)} onClaim={() => void claimFinding(finding)} onStatus={(status) => void updateStatus(finding, status)} isAdmin={isAdmin} />)}
                 {!filteredFindings.length && <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>No findings match your filters</h3><p>Try adjusting your search or add a new finding to the workspace.</p><button className="primary-button" onClick={() => openNew()}><Plus size={16} /> Add a finding</button></div>}
               </div>
             </div>
           ) : (
-            <ActivityPage findings={activeFindings} onSelect={(finding) => setDetail(finding)} />
+            <ActivityPage findings={activeFindings} onSelect={(finding) => setSelectedDetailId(finding.id)} />
           )}
         </div>
       </main>
 
       {showForm && <FindingForm draft={draft} setDraft={setDraft} editing={editing} findings={activeFindings} manuscriptReferences={manuscriptReferences} saving={saving} error={error} onClose={() => setShowForm(false)} onSave={saveFinding} />}
-      {detail && <FindingDetail finding={detail} findings={activeFindings} history={history} comments={comments} currentUser={currentUser} isAdmin={isAdmin} commentText={commentText} setCommentText={setCommentText} commentLoading={commentLoading} onClose={() => setDetail(null)} onComment={addComment} onClaim={() => void claimFinding(detail)} onEdit={() => { setDetail(null); openEdit(detail) }} onStatus={(status) => void updateStatus(detail, status)} onMerge={(targetId) => void mergeFinding(detail, targetId)} />}
+      {detail && <FindingDetail finding={detail} findings={activeFindings} history={history} comments={comments} currentUser={currentUser} isAdmin={isAdmin} commentText={commentText} setCommentText={setCommentText} commentLoading={commentLoading} onClose={() => setSelectedDetailId(null)} onComment={addComment} onClaim={() => void claimFinding(detail)} onEdit={() => { setSelectedDetailId(null); openEdit(detail) }} onStatus={(status) => void updateStatus(detail, status)} onMerge={(targetId) => void mergeFinding(detail, targetId)} />}
     </div>
   )
 }
@@ -469,12 +478,12 @@ function CategorySymbol({ category }: { category: Category }) {
 function FindingCard({ finding, mergedTargetTitle, currentUserId, onOpen, onEdit, onClaim, onStatus, isAdmin }: {
   finding: Finding; mergedTargetTitle?: string; currentUserId: string; onOpen: () => void; onEdit: () => void; onClaim: () => void; onStatus: (status: Status) => void; isAdmin: boolean
 }) {
-  const own = finding.author_id === currentUserId
+  const canEdit = finding.author_id === currentUserId || finding.claimed_by === currentUserId || isAdmin
   const isReference = finding.category === 'New Scientific References'
-  const doi = finding.details.doi?.trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, '')
+  const doi = normalizeDoi(finding.details.doi)
   return <article className={`finding-card ${finding.merged_into ? 'finding-merged' : ''}`}>
-    <div className="finding-card-main"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span><div className="finding-main-copy"><div className="finding-kicker">{finding.category}<span>·</span><span>{finding.section || finding.details.location || 'Section not specified'}</span></div><button className="finding-title" onClick={onOpen}>{finding.title || 'Untitled draft'}</button><p className="finding-description">{finding.details.description || finding.details.relevance || finding.details.findings || 'No description added yet.'}</p>    <div className="finding-tags">{finding.merged_into && <span className="doi-tag">Preserved duplicate{mergedTargetTitle ? ` · linked to ${mergedTargetTitle}` : ''}</span>}{finding.details.severity && <span className={`severity severity-${finding.details.severity.toLowerCase()}`}>{finding.details.severity} severity</span>}{isReference && <span className={`verification ${finding.details.verification === 'Verified' ? 'verified' : ''}`}><i />{finding.details.verification || 'Awaiting verification'}</span>}{doi && <span className="doi-tag">DOI · {doi}</span>}</div></div></div>
-    <div className="finding-card-side"><div className="author-line"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>{finding.researcher?.display_name ?? 'Researcher'}</span></div>{finding.merged_into ? <span className="claim-chip">Original details and discussion retained</span> : finding.claimant ? <button className="claim-chip claimed" disabled={finding.claimed_by !== currentUserId} onClick={onClaim} title={finding.claimed_by === currentUserId ? 'Release claim' : `Claimed by ${finding.claimant.display_name}`}><span className="claim-dot" />{finding.claimed_by === currentUserId ? 'You’re working on it' : `Claimed · ${finding.claimant.display_name.split(' ')[0]}`}</button> : <button className="claim-button" onClick={onClaim}><span className="claim-dot" />Claim this item</button>}<div className="status-control"><select aria-label="Update status" disabled={!own || Boolean(finding.merged_into)} value={finding.status} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select><ChevronDown size={13} /></div><div className="card-bottom"><span className="updated-time">Updated {timeAgo(finding.updated_at)}</span><div className="card-actions"><button className="subtle-icon" title="Open discussion" onClick={onOpen}><MessageSquare size={15} /></button>{own && !finding.merged_into && <button className="subtle-icon" title="Edit finding" onClick={onEdit}><Pencil size={14} /></button>}{isAdmin && !finding.merged_into && <button className="subtle-icon" title="Preserve and merge duplicate" onClick={onOpen}><Layers3 size={15} /></button>}</div></div></div>
+    <div className="finding-card-main"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span><div className="finding-main-copy"><div className="finding-kicker">{finding.category}<span>·</span><span>{finding.section || finding.details.location || 'Section not specified'}</span></div><button className="finding-title" onClick={onOpen}>{finding.title || 'Untitled draft'}</button><p className="finding-description">{finding.details.description || finding.details.relevance || finding.details.findings || 'No description added yet.'}</p><div className="finding-tags">{finding.merged_into && <span className="doi-tag">Preserved duplicate{mergedTargetTitle ? ` · linked to ${mergedTargetTitle}` : ''}</span>}{finding.details.severity && <span className={`severity severity-${finding.details.severity.toLowerCase()}`}>{finding.details.severity} severity</span>}{isReference && <span className={`verification ${finding.details.verification === 'Verified' ? 'verified' : ''}`}><i />{finding.details.verification || 'Awaiting verification'}</span>}{doi && <span className="doi-tag">DOI · {doi}</span>}</div></div></div>
+    <div className="finding-card-side"><div className="author-line"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>{finding.researcher?.display_name ?? 'Researcher'}</span></div>{finding.merged_into ? <span className="claim-chip">Original details and discussion retained</span> : finding.claimant ? <button className="claim-chip claimed" disabled={finding.claimed_by !== currentUserId} onClick={onClaim} title={finding.claimed_by === currentUserId ? 'Release claim' : `Claimed by ${finding.claimant.display_name}`}><span className="claim-dot" />{finding.claimed_by === currentUserId ? 'You’re working on it' : `Claimed · ${finding.claimant.display_name.split(' ')[0]}`}</button> : <button className="claim-button" onClick={onClaim}><span className="claim-dot" />Claim this item</button>}<div className="status-control"><select aria-label="Update status" disabled={!canEdit || Boolean(finding.merged_into)} value={finding.status} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select><ChevronDown size={13} /></div><div className="card-bottom"><span className="updated-time">Updated {timeAgo(finding.updated_at)}</span><div className="card-actions"><button className="subtle-icon" title="Open discussion" onClick={onOpen}><MessageSquare size={15} /></button>{canEdit && !finding.merged_into && <button className="subtle-icon" title="Edit finding" onClick={onEdit}><Pencil size={14} /></button>}{isAdmin && !finding.merged_into && <button className="subtle-icon" title="Preserve and merge duplicate" onClick={onOpen}><Layers3 size={15} /></button>}</div></div></div>
   </article>
 }
 
@@ -509,10 +518,10 @@ function FindingForm({ draft, setDraft, editing, findings, manuscriptReferences,
 function FindingDetail({ finding, findings, history, comments, currentUser, isAdmin, commentText, setCommentText, commentLoading, onClose, onComment, onClaim, onEdit, onStatus, onMerge }: {
   finding: Finding; findings: Finding[]; history: FindingHistory[]; comments: Comment[]; currentUser?: { id: string }; isAdmin: boolean; commentText: string; setCommentText: (value: string) => void; commentLoading: boolean; onClose: () => void; onComment: (event: FormEvent) => void; onClaim: () => void; onEdit: () => void; onStatus: (status: Status) => void; onMerge: (targetId: string) => void
 }) {
-  const own = finding.author_id === currentUser?.id
+  const canEdit = finding.author_id === currentUser?.id || finding.claimed_by === currentUser?.id || isAdmin
   const [mergeTarget, setMergeTarget] = useState('')
   const mergeOptions = findings.filter((item) => item.id !== finding.id)
-  return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><aside className="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title"><div className="detail-top"><button className="back-button" onClick={onClose}>← <span>Back to findings</span></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button></div><div className="detail-scroll"><div className="detail-category"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span>{finding.category}{finding.merged_into && <span className="status-pill status-rejected">Preserved duplicate</span>}</div><h2 id="detail-title">{finding.title || 'Untitled draft'}</h2><div className="detail-byline"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>Added by <strong>{finding.researcher?.display_name ?? 'Researcher'}</strong></span><span>·</span><span>{timeAgo(finding.created_at)}</span></div><div className="detail-controls"><label>Status<select value={finding.status} disabled={!own || Boolean(finding.merged_into)} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label><button className={`claim-chip ${finding.claimed_by ? 'claimed' : ''}`} disabled={Boolean(finding.merged_into) || Boolean(finding.claimed_by && finding.claimed_by !== currentUser?.id)} onClick={onClaim}><span className="claim-dot" />{finding.claimant ? finding.claimed_by === currentUser?.id ? 'Claimed by you · release' : `Claimed by ${finding.claimant.display_name}` : 'Claim this item'}</button></div>{finding.section && <div className="detail-section"><span>MANUSCRIPT SECTION</span><strong>{finding.section}</strong></div>}<div className="detail-fields">{Object.entries(finding.details).filter(([, value]) => value).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span>{key === 'url' && value.startsWith('http') ? <a href={value} target="_blank" rel="noreferrer">{value} <ExternalLink size={13} /></a> : <p>{value}</p>}</div>)}</div><div className="detail-actions">{own && !finding.merged_into && <button className="secondary-button" onClick={onEdit}><Pencil size={15} /> Edit finding</button>}{isAdmin && !finding.merged_into && mergeOptions.length > 0 && <div className="merge-controls"><select aria-label="Select finding to merge into" value={mergeTarget} onChange={(event) => setMergeTarget(event.target.value)}><option value="">Select matching finding…</option>{mergeOptions.map((item) => <option value={item.id} key={item.id}>{item.title.slice(0, 80)}</option>)}</select><button className="secondary-button danger-button" disabled={!mergeTarget} onClick={() => onMerge(mergeTarget)}><Layers3 size={15} /> Preserve & merge</button></div>}</div>{history.length > 0 && <details className="edit-history"><summary>Edit history · {history.length}</summary>{history.map((item) => <div className="history-entry" key={item.id}><strong>{item.editor?.display_name ?? 'Researcher'} updated this finding</strong><span>{new Date(item.created_at).toLocaleString()}</span>{changedFields(item.before, item.after).length > 0 && <small>Changed: {changedFields(item.before, item.after).join(', ')}</small>}</div>)}</details>}<div className="discussion"><div className="discussion-heading"><div><h3>Discussion</h3><p>Share thoughts with your collaborators</p></div><span>{comments.length}</span></div><div className="comment-list">{comments.map((comment) => <div className="comment" key={comment.id}><span className="avatar avatar-small">{initials(comment.researcher?.display_name)}</span><div><div className="comment-meta"><strong>{comment.researcher?.display_name ?? 'Researcher'}</strong><span>{timeAgo(comment.created_at)}</span></div><p>{comment.body}</p></div></div>)}{!comments.length && <p className="no-comments">No comments yet. Start the conversation.</p>}</div><form className="comment-form" onSubmit={onComment}><textarea value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Add a comment…" rows={3} /><div><span>Be constructive and specific.</span><button className="primary-button" disabled={commentLoading || !commentText.trim()}>{commentLoading ? 'Posting…' : 'Post comment'}<ArrowRight size={14} /></button></div></form></div><div className="detail-timestamps"><span>Created {new Date(finding.created_at).toLocaleString()}</span><span>Last updated {new Date(finding.updated_at).toLocaleString()}</span></div></div></aside></div>
+  return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><aside className="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title"><div className="detail-top"><button className="back-button" onClick={onClose}>← <span>Back to findings</span></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button></div><div className="detail-scroll"><div className="detail-category"><span className={`category-dot cat-${categories.indexOf(finding.category)}`}><CategorySymbol category={finding.category} /></span>{finding.category}{finding.merged_into && <span className="status-pill status-rejected">Preserved duplicate</span>}</div><h2 id="detail-title">{finding.title || 'Untitled draft'}</h2><div className="detail-byline"><span className="avatar avatar-small">{initials(finding.researcher?.display_name)}</span><span>Added by <strong>{finding.researcher?.display_name ?? 'Researcher'}</strong></span><span>·</span><span>{timeAgo(finding.created_at)}</span></div><div className="detail-controls"><label>Status<select value={finding.status} disabled={!canEdit || Boolean(finding.merged_into)} onChange={(event) => onStatus(event.target.value as Status)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label><button className={`claim-chip ${finding.claimed_by ? 'claimed' : ''}`} disabled={Boolean(finding.merged_into) || Boolean(finding.claimed_by && finding.claimed_by !== currentUser?.id)} onClick={onClaim}><span className="claim-dot" />{finding.claimant ? finding.claimed_by === currentUser?.id ? 'Claimed by you · release' : `Claimed by ${finding.claimant.display_name}` : 'Claim this item'}</button></div>{finding.section && <div className="detail-section"><span>MANUSCRIPT SECTION</span><strong>{finding.section}</strong></div>}<div className="detail-fields">{Object.entries(finding.details).filter(([, value]) => value).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span>{key === 'url' && value.startsWith('http') ? <a href={value} target="_blank" rel="noreferrer">{value} <ExternalLink size={13} /></a> : <p>{value}</p>}</div>)}</div><div className="detail-actions">{canEdit && !finding.merged_into && <button className="secondary-button" onClick={onEdit}><Pencil size={15} /> Edit finding</button>}{isAdmin && !finding.merged_into && mergeOptions.length > 0 && <div className="merge-controls"><select aria-label="Select finding to merge into" value={mergeTarget} onChange={(event) => setMergeTarget(event.target.value)}><option value="">Select matching finding…</option>{mergeOptions.map((item) => <option value={item.id} key={item.id}>{item.title.slice(0, 80)}</option>)}</select><button className="secondary-button danger-button" disabled={!mergeTarget} onClick={() => onMerge(mergeTarget)}><Layers3 size={15} /> Preserve & merge</button></div>}</div>{history.length > 0 && <details className="edit-history"><summary>Edit history · {history.length}</summary>{history.map((item) => <div className="history-entry" key={item.id}><strong>{item.editor?.display_name ?? 'Researcher'} updated this finding</strong><span>{new Date(item.created_at).toLocaleString()}</span>{changedFields(item.before, item.after).length > 0 && <small>Changed: {changedFields(item.before, item.after).join(', ')}</small>}</div>)}</details>}<div className="discussion"><div className="discussion-heading"><div><h3>Discussion</h3><p>Share thoughts with your collaborators</p></div><span>{comments.length}</span></div><div className="comment-list">{comments.map((comment) => <div className="comment" key={comment.id}><span className="avatar avatar-small">{initials(comment.researcher?.display_name)}</span><div><div className="comment-meta"><strong>{comment.researcher?.display_name ?? 'Researcher'}</strong><span>{timeAgo(comment.created_at)}</span></div><p>{comment.body}</p></div></div>)}{!comments.length && <p className="no-comments">No comments yet. Start the conversation.</p>}</div><form className="comment-form" onSubmit={onComment}><textarea value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Add a comment…" rows={3} /><div><span>Be constructive and specific.</span><button className="primary-button" disabled={commentLoading || !commentText.trim()}>{commentLoading ? 'Posting…' : 'Post comment'}<ArrowRight size={14} /></button></div></form></div><div className="detail-timestamps"><span>Created {new Date(finding.created_at).toLocaleString()}</span><span>Last updated {new Date(finding.updated_at).toLocaleString()}</span></div></div></aside></div>
 }
 
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>) {
